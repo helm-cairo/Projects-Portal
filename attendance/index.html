@@ -437,11 +437,11 @@ const A = {
 function addToCourse(cid, ids){ const c=S.courses.find(x=>x.id===cid); if(!c||!ids.length) return; const have=new Set(c.studentIds||[]); const add=ids.filter(i=>!have.has(i)), back=ids.filter(i=>have.has(i)&&leftOf(c,i)), jn={}, lf={}; [...add,...back].forEach(i=>jn[i]=todayStr()); back.forEach(i=>lf[i]=null); dupd('courses/'+cid,{studentIds:[...(c.studentIds||[]),...add],joined:jn,left:lf}); toast(add.length?('اتضافت '+add.length+' للدورة ✔'):'كلهم موجودين في الدورة'); }
 
 /* ---------- self sign-up ---------- */
-// A course gets a public link (register/?t=CODE). New students fill the form there;
+// A course gets a public link (helm-register.pages.dev/?t=CODE, see REGISTER_URL in shared/config.js). New students fill the form there;
 // requests wait here until the team accepts (added to students + course) or rejects.
 const pendingSignups=()=>S.signups.filter(x=>x.status==='pending').sort((a,b)=>(a.submittedAt||'').localeCompare(b.submittedAt||''));
 const activeLink=cid=>S.links.find(l=>l.courseId===cid&&l.active);
-const linkUrl=cid=>{ const l=activeLink(cid); return l?new URL('../register/?t='+encodeURIComponent(l.id), location.href).href:''; };
+const linkUrl=cid=>{ const l=activeLink(cid); if(!l) return ''; const base=(window.HELM_CONFIG&&HELM_CONFIG.REGISTER_URL)||new URL('../register/', location.href).href; return base+'?t='+encodeURIComponent(l.id); };
 function newToken(){ const b=crypto.getRandomValues(new Uint8Array(24)); return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
 function loadQrLib(){ if(window.QRCode) return Promise.resolve(); if(loadQrLib.p) return loadQrLib.p;
   loadQrLib.p=new Promise((ok,no)=>{ const sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; sc.onload=ok; sc.onerror=no; document.head.appendChild(sc); }); return loadQrLib.p; }

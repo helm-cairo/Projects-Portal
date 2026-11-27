@@ -11,5 +11,7 @@
  */
 window.HELM_CONFIG = {
   SUPABASE_URL: 'https://vrcesxggnuebrxrtfrpe.supabase.co',
-  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_l0-dnLnFywqbxTytE-AglA_ST-wV755'
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_l0-dnLnFywqbxTytE-AglA_ST-wV755',
+  // Public sign-up form: a separate Cloudflare Pages site that contains ONLY register/index.html
+  REGISTER_URL: 'https://helm-register.pages.dev/'
 };

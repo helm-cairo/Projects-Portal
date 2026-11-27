@@ -154,6 +154,13 @@ The portal admin manages everyone. In attendance, all members have the same righ
    لو رقمها مسجّل قبل كده، تُضاف للدورة ببياناتها القديمة بدون تكرار.
 5. لإيقاف التسجيل: **قفل الرابط**. «رابط جديد» يقفل القديم تلقائيًا.
 
+**رابط التسجيل على موقع منفصل / Separate sign-up site:** `https://helm-register.pages.dev/?t=CODE`
+صفحة التسجيل منشورة كمشروع Cloudflare Pages ثاني اسمه `helm-register` من نفس المستودع، وفيه صفحة التسجيل **فقط**، فلو حد مسح جزء من الرابط مش هيوصل للبوابة.
+الروابط القديمة (`.../register/?t=...`) بتتحوّل لوحدها للموقع الجديد. العنوان محفوظ في `REGISTER_URL` في `shared/config.js`.
+The form is a second Cloudflare Pages project (`helm-register`, same repo) that contains ONLY the sign-up page. Settings:
+- Build command: `mkdir -p out/shared out/icons && cp register/index.html out/ && cp shared/config.js shared/helm.css shared/logo.png out/shared/ && cp icons/icon-192.png out/icons/`
+- Build output directory: `out`
+
 الأمان: الزائر لا يقرأ أي جدول؛ يقدر فقط يرسل طلبًا من رابط شغّال، والبيانات تُراجع وتُقصّ، وفي حد أقصى للطلبات (اختبار `signup_test.sql`).
 
 ---

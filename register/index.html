@@ -6,6 +6,13 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#006838">
 <title>التسجيل في دورة — حلم</title>
+<script>
+/* The sign-up form lives on its own site (helm-register.pages.dev) so the link
+   does not lead to the portal. Old links on the portal address are forwarded there. */
+(function () { var h = location.hostname;
+  if (/(^|\.)helm-cairo-projects-portal\.pages\.dev$|\.github\.io$/.test(h)) location.replace('https://helm-register.pages.dev/' + location.search);
+})();
+</script>
 <link rel="icon" href="../icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
