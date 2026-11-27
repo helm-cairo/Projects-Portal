@@ -145,7 +145,10 @@
       '<div class="row-gap"><button class="btn btn-primary" type="submit">' + (isNew ? 'إنشاء الحساب' : 'حفظ الصلاحيات') + '</button><button class="btn btn-ghost" type="button" id="accCancel">إلغاء</button></div></form>';
   }
   function showCode(u, code) {
-    var text = 'السلام عليكم ' + (u.name || '') + '،\nتم إنشاء حسابك في أنظمة فريق حلم.\nالبريد: ' + u.email + '\nرمز الدخول المؤقت: ' + code + '\nادخل به أول مرة، وسيطلب منك النظام اختيار كلمة مرور خاصة بك.';
+    // link: the login page of the system she can open (both -> the portal home page)
+    var acc = u.access || {}, path = acc.attendance && !acc.cases ? 'attendance/login.html' : (acc.cases && !acc.attendance ? 'cases/login.html' : '');
+    var link = new URL('../' + path, location.href).href;
+    var text = 'السلام عليكم ' + (u.name || '') + '،\nتم إنشاء حسابك في أنظمة فريق حلم.\nرابط الدخول: ' + link + '\nالبريد: ' + u.email + '\nرمز الدخول المؤقت: ' + code + '\nادخل به أول مرة، وسيطلب منك النظام اختيار كلمة مرور خاصة بك.';
     document.getElementById('uForm').innerHTML = '<div class="subpanel stack" role="status"><h3 class="sub-title">رمز الدخول المؤقت لـ ' + esc(u.name || u.email) + '</h3>' +
       '<p class="code" dir="ltr">' + esc(code) + '</p>' +
       '<p class="muted">أرسله للشخص بنفسك (واتساب مثلًا). يظهر هنا مرة واحدة فقط. أول ما يدخل به، يختار كلمة مرور جديدة.</p>' +
@@ -179,7 +182,7 @@
             var r = await call({ action: 'create', name: name, email: em, access: access });
             if (adm && adm.checked) await call({ action: 'update', userId: r.id, isAdmin: true });
             await load();
-            showCode({ name: name, email: em }, r.code);
+            showCode({ name: name, email: em, access: access }, r.code);
           } else {
             var body = { action: 'update', userId: u.id, name: name, access: access };
             if (adm) body.isAdmin = adm.checked;
