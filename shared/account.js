@@ -19,7 +19,7 @@
     bad_email: 'البريد الإلكتروني غير صحيح.',
     bad_name: 'اكتب الاسم.',
     email_exists: 'هذا البريد الإلكتروني مسجّل بالفعل.',
-    no_access: 'اختر نظامًا واحدًا على الأقل.',
+    no_access: 'اختاري صلاحية في نظام واحد على الأقل: «نظام الحضور والدورات» أو «سجل الحالات».',
     forbidden: 'لا تملك صلاحية لهذا الإجراء.',
     forbidden_attendance: 'صلاحيات نظام الحضور يحددها مسؤول البوابة فقط.',
     self_reset: 'لا يمكنك إعادة تعيين كلمة مرورك من هنا؛ استخدم "تغيير كلمة المرور".',
@@ -139,7 +139,7 @@
       '<h3 class="sub-title">' + (isNew ? 'مستخدم جديد' : 'صلاحيات: ' + esc(u.name)) + '</h3>' +
       '<div class="field"><label for="uName">الاسم</label><input class="input" id="uName" value="' + esc(u.name) + '" required></div>' +
       (isNew ? '<div class="field"><label for="uEmail">البريد الإلكتروني</label><input class="input" id="uEmail" type="email" dir="ltr" autocomplete="off" required></div>' : '') +
-      (me.isPortalAdmin ? '<label class="check"><input type="checkbox" id="uAtt"' + (u.access.attendance ? ' checked' : '') + '> نظام الحضور والدورات</label>' : '') +
+      (me.isPortalAdmin ? '<div class="field"><label for="uAtt">نظام الحضور والدورات</label><select class="input" id="uAtt"><option value="">بلا صلاحية</option><option value="1"' + (u.access.attendance ? ' selected' : '') + '>يدخل نظام الحضور</option></select></div>' : '') +
       '<div class="field"><label for="uCases">سجل الحالات</label><select class="input" id="uCases">' + opts + '</select></div>' +
       (me.isPortalAdmin ? '<label class="check"><input type="checkbox" id="uAdmin"' + (u.isAdmin ? ' checked' : '') + '> مسؤول البوابة (يدير كل المستخدمين)</label>' : '') +
       '<div class="row-gap"><button class="btn btn-primary" type="submit">' + (isNew ? 'إنشاء الحساب' : 'حفظ الصلاحيات') + '</button><button class="btn btn-ghost" type="button" id="accCancel">إلغاء</button></div></form>';
@@ -168,7 +168,8 @@
       document.getElementById('accForm').onsubmit = async function (e) {
         e.preventDefault();
         var access = { cases: document.getElementById('uCases').value || null };
-        var att = document.getElementById('uAtt'); if (att) access.attendance = att.checked;
+        var att = document.getElementById('uAtt'); if (att) access.attendance = att.value === '1';
+        if (!access.cases && !access.attendance) { box.innerHTML = msg('error', errText('no_access')); return; }
         var adm = document.getElementById('uAdmin');
         var name = document.getElementById('uName').value.trim();
         var btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
