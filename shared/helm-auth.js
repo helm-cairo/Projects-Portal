@@ -1,7 +1,9 @@
 /* Helm Portal — shared sign-in helpers.
  *
- * Each system has its OWN Supabase client with its OWN storage key, so signing
- * in to attendance does not sign you in to cases (and the other way round).
+ * One sign-in for all systems: every system shares the same saved session
+ * (storage key "helm-auth"), so signing in once opens attendance and cases,
+ * and you stay signed in on this device until you press "sign out".
+ * Signing out only signs out THIS device (scope "local"), never your other devices.
  * The page checks access on every load, but the real protection is RLS in the
  * database: without access, the database returns nothing.
  *
@@ -11,12 +13,28 @@
   'use strict';
 
   var SYSTEMS = {
-    attendance: { storageKey: 'helm-attendance-auth', name: 'نظام الحضور والدورات' },
-    cases:      { storageKey: 'helm-cases-auth',      name: 'سجل الحالات' }
+    attendance: { name: 'نظام الحضور والدورات', oldKey: 'helm-attendance-auth' },
+    cases:      { name: 'سجل الحالات',           oldKey: 'helm-cases-auth' }
   };
+  var STORAGE_KEY = 'helm-auth';
+  var shared = null;
+
+  // Move a session saved by the old per-system keys to the shared key (once).
+  function migrate() {
+    try {
+      if (!localStorage.getItem(STORAGE_KEY)) {
+        var best = null;
+        Object.keys(SYSTEMS).forEach(function (k) {
+          var v = localStorage.getItem(SYSTEMS[k].oldKey);
+          if (v) { try { var j = JSON.parse(v); if (!best || (j.expires_at || 0) > best.e) best = { v: v, e: j.expires_at || 0 }; } catch (e) {} }
+        });
+        if (best) localStorage.setItem(STORAGE_KEY, best.v);
+      }
+      Object.keys(SYSTEMS).forEach(function (k) { localStorage.removeItem(SYSTEMS[k].oldKey); });
+    } catch (e) {}
+  }
 
   var cfg = window.HELM_CONFIG || {};
-  var clients = {};
 
   function configured() {
     return !!(cfg.SUPABASE_URL && cfg.SUPABASE_PUBLISHABLE_KEY);
@@ -41,17 +59,18 @@
     if (keyIsSecret(cfg.SUPABASE_PUBLISHABLE_KEY)) {
       throw new Error('secret_key_in_config');
     }
-    if (!clients[system]) {
-      clients[system] = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY, {
+    if (!shared) {
+      migrate();
+      shared = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_PUBLISHABLE_KEY, {
         auth: {
-          storageKey: SYSTEMS[system].storageKey,
+          storageKey: STORAGE_KEY,
           persistSession: true,
           autoRefreshToken: true,
           detectSessionInUrl: false
         }
       });
     }
-    return clients[system];
+    return shared;
   }
 
   async function myAccess(sb) {
@@ -70,7 +89,7 @@
     var access;
     try { access = await myAccess(sb); } catch (e) { access = null; }
     if (!access || access.must_set_password || !access.systems || !access.systems[system]) {
-      if (access && !access.must_set_password) await sb.auth.signOut();
+      // no access to THIS system: just show the message; stay signed in for the other systems
       location.replace(loginUrl + (access && !access.must_set_password ? '?e=noaccess' : ''));
       return new Promise(function () {});
     }

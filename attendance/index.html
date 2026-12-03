@@ -451,7 +451,10 @@ const A = {
     ui.importing=false; render();
   }
 };
-function addToCourse(cid, ids){ const c=S.courses.find(x=>x.id===cid); if(!c||!ids.length) return; const have=new Set(c.studentIds||[]); const add=ids.filter(i=>!have.has(i)), back=ids.filter(i=>have.has(i)&&leftOf(c,i)), jn={}, lf={}; [...add,...back].forEach(i=>jn[i]=todayStr()); back.forEach(i=>lf[i]=null); dupd('courses/'+cid,{studentIds:[...(c.studentIds||[]),...add],joined:jn,left:lf}); toast(add.length?('اتضافت '+add.length+' للدورة ✔'):'كلهم موجودين في الدورة'); }
+// the day she started with us (chosen in the add box; default today) — attendance is counted from it
+const jdVal=()=>ui.jd||todayStr();
+const jdField=()=>`<label>بدأت معانا من يوم</label><input class="inp" type="date" value="${jdVal()}" onchange="ui.jd=this.value"><div class="sub" style="margin:4px 0 10px">الحضور والغياب بيتحسبوا من اليوم ده. لو بدأت قبل ما تضيفيها، اختاري يوم أول محاضرة حضرتها.</div>`;
+function addToCourse(cid, ids, from){ from=from||jdVal(); ui.jd=null; const c=S.courses.find(x=>x.id===cid); if(!c||!ids.length) return; const have=new Set(c.studentIds||[]); const add=ids.filter(i=>!have.has(i)), back=ids.filter(i=>have.has(i)&&leftOf(c,i)), jn={}, lf={}; [...add,...back].forEach(i=>jn[i]=from); back.forEach(i=>lf[i]=null); dupd('courses/'+cid,{studentIds:[...(c.studentIds||[]),...add],joined:jn,left:lf}); toast(add.length?('اتضافت '+add.length+' للدورة ✔'):'كلهم موجودين في الدورة'); }
 
 /* ---------- self sign-up ---------- */
 // A course gets a public link (helm-register.pages.dev/?t=CODE, see REGISTER_URL in shared/config.js). New students fill the form there;
@@ -623,7 +626,7 @@ async function doForgot(f){ const e=(f.elements['e'].value||'').trim().toLowerCa
   }catch(err){ AUTH.err='حصلت مشكلة — جرّبي تاني'; render(); }
 }
 async function newRecCode(){ if(!isAdmin()) return; const us=me(); const code=genCode(), rs=uid('r'), recHash=await sha(rs+normCode(code)); Object.assign(us,{recSalt:rs,recHash}); dupd('users/'+us.id,{recSalt:rs,recHash}); AUTH.showCode=code; render(); }
-async function doLogout(){ try{ await HELM.sb.auth.signOut(); }catch(e){} location.replace('login.html'); }
+async function doLogout(){ try{ await HELM.sb.auth.signOut({scope:'local'}); }catch(e){} location.replace('login.html'); }
 async function submitUser(f){ if(!isAdmin()){ toast('بس المسؤول يقدر يضيف'); return; } const e=f.elements, em=(e['e'].value||'').trim().toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(em)){ toast('اكتبي إيميل صحيح'); return; } if(S.users.some(x=>emailOf(x)===em)){ toast('الإيميل ده موجود'); return; } const id=uid('u'), d={name:e['name'].value.trim()||em,email:em,username:em,hash:null,createdAt:Date.now()}; S.users=[...S.users,{id,...d}]; dset('users/'+id,d); ui.modal=null; toast('اتضافت ✔ — تدخل بالإيميل وتختار كلمة السر بنفسها'); render(); }
 async function submitPw(f){ const p=f.elements['p'].value, us=S.users.find(x=>x.id===(ui.modal.id||AUTH.uid||sget())); if(!us||p.length<6){ toast('كلمة السر 6 حروف على الأقل'); return; } if(us.id!==(AUTH.uid||sget())&&!isAdmin()) return; const salt=uid('s'), hash=await sha(salt+p); Object.assign(us,{salt,hash}); dupd('users/'+us.id,{salt,hash}); ui.modal=null; toast('اتغيّرت كلمة السر ✔'); render(); }
 async function buildAttPDF(c){
@@ -687,7 +690,7 @@ function parseRows(text, defG){
     return r;
   }).filter(r=>r.name);
 }
-function importRows(rows,cid){
+function importRows(rows,cid,from){
   const have=new Set(S.students.map(s=>key(s.name))), phones=new Set(S.students.map(s=>waNum(s.phone)).filter(Boolean));
   const newIds=[], dups=[]; let n=0;
   rows.forEach(r=>{
@@ -696,7 +699,7 @@ function importRows(rows,cid){
     if(have.has(key(r.name))||(wn&&phones.has(wn))){ dups.push(r.name); return; }
     have.add(key(r.name)); if(wn) phones.add(wn); const id=uid('s')+n; n++; newIds.push(id); dset('students/'+id,{...r,createdAt:Date.now()+n});
   });
-  if(cid&&newIds.length){ const c=S.courses.find(x=>x.id===cid); if(c){ const jn={}; newIds.forEach(i=>jn[i]=todayStr()); dupd('courses/'+cid,{studentIds:[...(c.studentIds||[]),...newIds],joined:jn}); } }
+  if(cid&&newIds.length){ const c=S.courses.find(x=>x.id===cid); if(c){ const jn={}; newIds.forEach(i=>jn[i]=from||todayStr()); dupd('courses/'+cid,{studentIds:[...(c.studentIds||[]),...newIds],joined:jn}); } }
   return {n,dups,newIds};
 }
 
@@ -786,7 +789,7 @@ function rowsToStudents(rows){
 }
 function submitBulk(f){
   const rows=parseRows(f.elements['lines'].value, f.elements['gender'].value); if(!rows.length) return;
-  const R=importRows(rows,f.elements['cid'].value);
+  const R=importRows(rows,f.elements['cid'].value,f.elements['jd'].value||todayStr()); ui.jd=null;
   ui.modal=null; render(); toast('اتضافت '+R.n+' طالب'+(R.dups.length?(' — وتجاهلت '+R.dups.length+' مكررة'):''));
 }
 function submitEnroll(f){ const e=f.elements, m=ui.modal, j=e['join'].value||null, off=e['st'].value==='off', l=off?(e['left'].value||todayStr()):null; if(j&&l&&l<=j){ toast('يوم التوقف لازم يكون بعد يوم الانضمام'); return; } const c=S.courses.find(x=>x.id===m.kind), t=todayStr(), patch={joined:{[m.id]:j},left:{[m.id]:l}}; if(c){ const mo=e['mode'].value, pl=e['plan'].value, mf=e['modeFrom'].value||t, pf=e['planFrom'].value||t; if(mo!==modeAt(c,m.id,mf)) Object.assign(patch,modePatch(c,[m.id],mo,mf)); if(pl!==planAt(c,m.id,pf)) Object.assign(patch,planPatch(c,[m.id],pl,pf)); } dupd('courses/'+m.kind,patch); ui.modal=null; render(); toast(off?'اتسجّلت متوقفة — تاريخها محفوظ':'تم الحفظ ✔'); }
@@ -1024,13 +1027,13 @@ function viewModal(){
     <label>ملاحظات</label><input class="inp" name="notes" value="${esc(p.notes||'')}"><div id="dupmsg" class="dup"></div><div class="acts"><button class="btn" id="stsave">حفظ</button>${cancel}</div></form>`); }
   if(m.type==='impres'){ const I=ui.imp||{n:0,dup:[],nog:0}; return wrap('نتيجة رفع الملف',`<div class="sub" style="font-size:15px;line-height:1.9">اتضافت <b>${I.n}</b> طالب من ${I.total||0} صف.${I.dup.length?`<br>اتجاهلت <b>${I.dup.length}</b> مكرر (الاسم أو الموبايل موجود قبل كده):<br><span style="color:var(--warn)">${I.dup.slice(0,40).map(esc).join('، ')}${I.dup.length>40?' …':''}</span>`:''}${I.nog?`<br>${I.nog} صف من غير نوع اتسجلوا «بنت» — عدّليهم من الطالب لو محتاجة.`:''}</div><div class="acts"><button class="btn" data-act="close">تمام</button></div>`); }
   if(m.type==='bulk') return wrap('إضافة مجموعة طلاب',`<form onsubmit="event.preventDefault();submitBulk(this)"><div class="sub">سطر لكل طالب: الاسم أولًا وبعده بأي ترتيب (موبايل، إيميل، تاريخ ميلاد، سن، محافظة، بنت/ولد). أو الصق صفوف من Google Sheet / Form <b>مع صف العناوين</b> وهيتفهموا لوحدهم. المكرر بيتجاهل.</div><textarea class="inp" name="lines" rows="8" placeholder="سارة أحمد, 01012345678, 24, الجيزة, sara@mail.com&#10;منى علي, 01111111111"></textarea>
-    <div class="row2"><div><label>النوع الافتراضي</label><select class="inp" name="gender"><option value="f">بنات</option><option value="m">أولاد</option><option value="">غير محدد</option></select></div><div><label>أضفهم لدورة (اختياري)</label><select class="inp" name="cid"><option value="">—</option>${S.courses.map(c=>`<option value="${c.id}" ${ui.cid===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div></div><div class="acts"><button class="btn">إضافة</button>${cancel}</div></form>`);
+    <div class="row2"><div><label>النوع الافتراضي</label><select class="inp" name="gender"><option value="f">بنات</option><option value="m">أولاد</option><option value="">غير محدد</option></select></div><div><label>أضفهم لدورة (اختياري)</label><select class="inp" name="cid"><option value="">—</option>${S.courses.map(c=>`<option value="${c.id}" ${ui.cid===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div><div><label>بدأوا معانا من يوم (لو هيتضافوا لدورة)</label><input class="inp" type="date" name="jd" value="${jdVal()}"></div></div><div class="acts"><button class="btn">إضافة</button>${cancel}</div></form>`);
   if(m.type==='session') return wrap('محاضرة جديدة',`<form onsubmit="event.preventDefault();submitSession(this)"><div class="row2"><div><label>التاريخ</label><input class="inp" type="date" name="date" value="${todayStr()}"></div><div><label>عنوان (اختياري)</label><input class="inp" name="title"></div></div><div class="acts"><button class="btn">إضافة</button>${cancel}</div></form>`);
   if(m.type==='gen') return wrap('محاضرات أسبوعية دفعة واحدة',`<form onsubmit="event.preventDefault();submitGen(this)"><div class="row2"><div><label>أول محاضرة</label><input class="inp" type="date" name="date" value="${todayStr()}"></div><div><label>عدد المحاضرات</label><input class="inp" type="number" name="count" value="8" min="1" max="60"></div><div><label>كل كام يوم</label><input class="inp" type="number" name="step" value="7" min="1"></div><div><label>عنوان (اختياري)</label><input class="inp" name="title" placeholder="مجلس"></div></div><div class="acts"><button class="btn">أنشئ المحاضرات</button>${cancel}</div></form>`);
-  if(m.type==='chooseCourse') return wrap('أضف '+ui.sel.size+' طالب لدورة',S.courses.map(c=>`<div class="srow" data-act="addToCourse" data-id="${c.id}"><span class="av">📚</span><div class="info"><b>${esc(c.name)}</b><small>${(c.studentIds||[]).length} طالب</small></div></div>`).join('')||'<div class="empty">أنشئ دورة الأول</div>')+'';
+  if(m.type==='chooseCourse') return wrap('أضف '+ui.sel.size+' طالب لدورة',jdField()+'<div class="sub" style="margin-bottom:6px">اختاري الدورة:</div>'+S.courses.map(c=>`<div class="srow" data-act="addToCourse" data-id="${c.id}"><span class="av">📚</span><div class="info"><b>${esc(c.name)}</b><small>${(c.studentIds||[]).length} طالب</small></div></div>`).join('')||'<div class="empty">أنشئ دورة الأول</div>')+'';
   if(m.type==='picker'){ const l=pickList(); return wrap('أضف من قاعدة البيانات',`<div class="chips">${[['all','الكل'],['f','بنات'],['m','أولاد']].map(g=>`<button class="chip ${ui.pg===g[0]?'on':''}" data-act="setpg" data-v="${g[0]}">${g[1]}</button>`).join('')}</div><div class="bar"><input type="search" id="pq" placeholder="ابحث" value="${esc(ui.pq)}"></div>
     <div class="bar"><button class="btn ghost sm" data-act="pickall">تحديد الكل (${l.length})</button><button class="btn ghost sm" data-act="picknone">مسح</button></div>${l.map(s=>stuRow(s,'pick')).join('')||'<div class="empty">مفيش طلاب متاحة</div>'}
-    <div class="acts" style="position:sticky;bottom:0;background:#fff;padding-top:8px"><button class="btn" data-act="doPick" ${ui.pick.size?'':'disabled'}>إضافة (${ui.pick.size})</button>${cancel}</div>`); }
+    <div style="position:sticky;bottom:0;background:#fff;padding-top:8px">${jdField()}<div class="acts" style="margin-top:0"><button class="btn" data-act="doPick" ${ui.pick.size?'':'disabled'}>إضافة (${ui.pick.size})</button>${cancel}</div></div>`); }
   if(m.type==='detail'){ const s=S.map[m.id]; if(!s) return '';
     const cs=coursesOf(s.id), gm=waLink(s.phone,''), em=s.email;
     return wrap(esc(s.name),`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><span class="pill p-ok">${gLabel(s.gender)}</span>${ageOf(s)?`<span class="pill p-ok">${ageOf(s)} سنة</span>`:''}${s.governorate?`<span class="pill p-ok">${esc(s.governorate)}</span>`:''}</div>

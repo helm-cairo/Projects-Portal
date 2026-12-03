@@ -663,6 +663,16 @@ body.res{--bnav-h:0px}
 .dtbl{width:100%;border-collapse:collapse;font-size:.84rem}
 .dtbl th,.dtbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}
 .dtbl th{background:var(--surface-2);font-weight:700;font-size:.78rem}
+.dtbl tr.ended td{color:var(--muted)}
+.splist{display:flex;flex-direction:column;gap:8px}
+.sprow{display:grid;grid-template-columns:minmax(0,2fr) minmax(90px,1fr) minmax(130px,1fr) minmax(130px,1fr) auto;gap:8px;align-items:end;background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:8px}
+.sprow .field{margin:0;min-width:0}
+.sprow label{font-size:.75rem}
+.sprow select,.sprow input{width:100%}
+@media (max-width:640px){.sprow{grid-template-columns:1fr 1fr}.sprow .spw{grid-column:1/-1}}
+.sptag{display:inline-block;font-size:.72rem;border-radius:999px;padding:1px 8px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.sptag.on{background:#e6f4ec;color:#006838}
+.sptot{margin-top:8px;font-weight:700}
 .dtbl tfoot td{font-weight:700}
 .lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .lrow:first-of-type{border-top:0}
@@ -1108,13 +1118,7 @@ async function openCase(id){
     </div>
     <div class="card">
       <h3>الكفالة الشهرية</h3>
-      ${m.active ? `<dl class="kv">
-        ${kvItem('المبلغ', money(m.amount), 'num')}
-        ${kvItem('تاريخ بدء الكفالة', esc(m.startDate ? ymLabel(m.startDate) : ''))}
-        ${kvItem('المتبرع', esc(donorOf(m).name))}
-        ${kvItem('هاتف المتبرع', esc(donorOf(m).phone), 'num')}
-        ${kvItem('ملاحظات عن التبرع', esc(m.donorNote))}
-      </dl>` : '<p class="muted" style="margin:0">لا توجد كفالة شهرية مالية لهذه الحالة.</p>'}
+      ${spViewHtml(c)}
     </div>
     <div class="card">
       <h3><span>سجل المساعدات المستلمة</span>${S.canWrite && c.category!=='rejected' ? '<button class="btn sm" id="addDel" type="button">+ تسجيل استلام</button>' : ''}</h3>
@@ -1139,7 +1143,7 @@ async function openCase(id){
   sheet(esc(c.idName || 'حالة') + (c.nickname ? ' <span class="muted" style="font-weight:500">('+esc(c.nickname)+')</span>' : ''), body, foot);
   $('#chgStatus')?.addEventListener('click', () => statusDialog(id));
   $('#casePdf')?.addEventListener('click', () => pdfCase(id));
-  $('[data-idimg]').forEach(b => b.addEventListener('click', () => showIdImage(b.dataset.idimg, b.dataset.label)));
+  $$('[data-idimg]').forEach(b => b.addEventListener('click', () => showIdImage(b.dataset.idimg, b.dataset.label)));
   loadIdPreviews(document);
   if(S.canWrite){
     $('#editCase').addEventListener('click', () => openForm(id));
@@ -1320,13 +1324,10 @@ function openForm(id){
     </div>
     <div class="card">
       <h3>الكفالة الشهرية</h3>
-      <label class="check"><input type="checkbox" id="f_mAct"${m.active?' checked':''}> الحالة مكفولة بكفالة شهرية مالية</label>
-      <div class="grid" id="mFields" style="margin-top:10px"${m.active?'':' hidden'}>
-        <div class="field"><label for="f_mDonor">المتبرع <span class="req">*</span></label><select id="f_mDonor">${donorOptions(m)}</select>${S.canApprove ? '<button class="linkbtn" type="button" id="qDonor">+ متبرع جديد</button>' : ''}</div>
-        <div class="field"><label for="f_mAmt">مبلغ الكفالة الشهري (جنيه) <span class="req">*</span></label><input id="f_mAmt" type="number" min="1" step="1" inputmode="numeric" value="${esc(m.amount??'')}" placeholder="مثل: 500"></div>
-        <div class="field"><label for="f_mStart">شهر بدء الكفالة</label><input id="f_mStart" type="month" value="${esc(m.startDate||curYM())}"></div>
-        <div class="field span"><label for="f_dNote">ملاحظات عن التبرع</label><input id="f_dNote" type="text" value="${esc(m.donorNote)}" placeholder="يدفع أول كل شهر، كفالة لمدة عام…"></div>
-      </div>
+      <p class="muted" style="margin:0 0 8px;font-size:.85rem">ممكن يكون للحالة أكثر من متبرع، كل واحد بمبلغه. لو متبرع وقف، اكتب «إلى شهر» بدل ما تمسح السطر، عشان السجل يفضل محفوظ.</p>
+      <div class="splist" id="spList">${sponsorsOf(c).map(sp => spRowCase(sp)).join('')}</div>
+      <div class="inline" style="margin-top:8px"><button class="btn sm" type="button" id="spAdd">+ متبرع للحالة</button>${S.canApprove ? '<button class="linkbtn" type="button" id="qDonor">+ تسجيل متبرع جديد</button>' : ''}</div>
+      <div class="field" style="margin-top:10px"><label for="f_dNote">ملاحظات عن التبرع</label><input id="f_dNote" type="text" value="${esc(m.donorNote)}" placeholder="يدفع أول كل شهر، كفالة لمدة عام…"></div>
     </div>
     <div class="card">
       <h3>البحث الاجتماعي</h3>
@@ -1367,8 +1368,14 @@ function openForm(id){
   const scan = wireIdScan(c, formDocId, nidInfo);
   $('#f_nid').addEventListener('input', () => { const r = nidInfo(); if(r && r.ok && !$('#f_gender').value) $('#f_gender').value = r.gender==='ذكر' ? 'ذكر' : 'أنثى'; nidDerived(); });
   $('#f_gender').addEventListener('change', nidDerived);
-  $('#f_mAct').addEventListener('change', e => $('#mFields').hidden = !e.target.checked);
-  $('#qDonor')?.addEventListener('click', () => donorDialog(null, id2 => { const sl = $('#f_mDonor'); if(sl){ sl.innerHTML = donorOptions({donorId:id2}); } }));
+  $('#spAdd').addEventListener('click', () => $('#spList').insertAdjacentHTML('beforeend', spRowCase(null)));
+  $('#spList').addEventListener('click', e => { const b = e.target.closest('[data-sprm]'); if(b) b.closest('.sprow').remove(); });
+  $('#qDonor')?.addEventListener('click', () => donorDialog(null, id2 => {
+    $$('#spList select[data-f=donor]').forEach(s => { const v = s.value; if(v !== '__legacy') { s.innerHTML = donorOptions({donorId: v || null}); s.value = v; } });
+    let row = $$('#spList .sprow').find(r => !$('[data-f=donor]', r).value);
+    if(!row){ $('#spList').insertAdjacentHTML('beforeend', spRowCase(null)); row = $$('#spList .sprow').pop(); }
+    $('[data-f=donor]', row).value = id2;
+  }));
   const spToggle = () => { const on = /متزوج/.test($('#f_marital').value); $$('[data-sp]').forEach(el => el.hidden = !on); };
   $('#f_marital').addEventListener('change', spToggle); spToggle();
   $('#addKid').addEventListener('click', () => { $('#kids').insertAdjacentHTML('beforeend', kidRow({})); });
@@ -1391,10 +1398,13 @@ function openForm(id){
     const r = nidInfo();
     if(r.error==='dup'){ err.textContent = 'لم تُحفظ الحالة: الرقم القومي موجود بالفعل في السجل' + (r.dup.idName ? ' للحالة "'+r.dup.idName+'"' : '') + '. صحّح الرقم أو افتح الحالة الموجودة بدلًا من تسجيلها مرتين.'; $('#f_nid').focus(); return; }
     if(r.error){ err.textContent = r.error; $('#f_nid').focus(); return; }
-    if($('#f_mAct').checked){
-      if(!$('#f_mDonor').value){ err.textContent = 'يُرجى اختيار المتبرع للكفالة الشهرية.'; $('#f_mDonor').focus(); return; }
-      if(!(num($('#f_mAmt').value) > 0)){ err.textContent = 'يُرجى كتابة مبلغ الكفالة الشهري (رقم أكبر من صفر).'; $('#f_mAmt').focus(); return; }
+    const spList = spFromCaseForm(c);
+    for(const sp of spList){
+      if(!sp._v){ err.textContent = 'اختر المتبرع في كل سطر من سطور الكفالة (أو امسح السطر الفاضي).'; return; }
+      if(!(sp.amount > 0)){ err.textContent = 'اكتب مبلغ الكفالة الشهري لكل متبرع (رقم أكبر من صفر).'; return; }
+      if(sp.to && sp.from && sp.to < sp.from){ err.textContent = '«إلى شهر» لازم يكون بعد «من شهر» في الكفالة.'; return; }
     }
+    spList.forEach(sp => delete sp._v);
     if(r.ok && $('#f_gender').value && $('#f_gender').value !== r.gender){ err.textContent = 'النوع المختار ('+$('#f_gender').value+') لا يطابق الرقم القومي الذي يخص '+r.gender+'. يُرجى مراجعة النوع أو الرقم.'; $('#f_gender').focus(); return; }
     const cat = id ? (c.category || 'pending') : 'pending';
     const sick = $('#f_sick').value;
@@ -1412,7 +1422,7 @@ function openForm(id){
       kids,
       pension:num($('#f_pension').value)||null, pensionSource:$('#f_pSrc').value.trim(), caseIncome:num($('#f_cInc').value)||null, otherIncome:num($('#f_oInc').value)||null,
       incomeSource:$('#f_iSrc').value.trim(), housing:$('#f_house').value, rent:num($('#f_rent').value)||null,
-      monthly: $('#f_mAct').checked ? monthlyFromForm(m) : {...(c.monthly||{}), active:false},
+      sponsors: spList, monthly: {...monthlySummary(spList, c.monthly), donorNote: $('#f_dNote').value.trim()},
       code: $('#f_code') ? $('#f_code').value.trim() : (c.code||''), org:$('#f_org').value, researcher:$('#f_res').value.trim(), researcherId: c.researcherId || (c.researcher ? null : S.uid) || null, researchDate:$('#f_resD').value, notes:$('#f_notes').value.trim(), otherComments:c.otherComments||'',
       updatedAt:nowISO, updatedBy:S.uid,
       ...scan.fields()
@@ -1434,7 +1444,7 @@ function openForm(id){
     $('#saveCase').disabled = true;
     const ok = await guard(() => S.db.doc('cases/'+docId).set(data), id ? 'تم حفظ التعديلات' : 'تم تسجيل الحالة');
     $('#saveCase') && ($('#saveCase').disabled = false);
-    if(ok){ S.cases.set(docId, {id:docId, ...data}); mergeStatus(docId); openCase(docId); renderAll();
+    if(ok){ S.cases.set(docId, withSp({id:docId, ...data})); mergeStatus(docId); openCase(docId); renderAll();
       const replaced = [c.idFrontFileId !== data.idFrontFileId ? c.idFrontFileId : null, c.idBackFileId !== data.idBackFileId ? c.idBackFileId : null];
       if(data.idFrontFileId || data.idBackFileId || replaced.some(Boolean)) renameDrive(docId, replaced); }
   });
@@ -1704,7 +1714,7 @@ function renderReports(){
   const actCount = S.settings.activities.map(a => ({a, n: thisMonth.filter(d => d.activityId===a.id).length})).filter(x => x.n);
   const maxA = Math.max(1, ...actCount.map(x => x.n));
   const donors = {};
-  monthlyCases.forEach(c => { const k = (c.monthly.donorName||'').trim() || 'متبرع غير مسمى'; donors[k] = donors[k] || {n:0, amt:0, phone:c.monthly.donorPhone||''}; donors[k].n++; donors[k].amt += num(c.monthly.amount); });
+  monthlyCases.forEach(c => sponsorsOf(c).filter(sp => spActive(sp)).forEach(sp => { const dn = donorOf(sp), k = (dn.name||'').trim() || 'متبرع غير مسمى'; donors[k] = donors[k] || {n:0, amt:0, phone:dn.phone||''}; donors[k].n++; donors[k].amt += num(sp.amount); }));
   const donorRows = Object.entries(donors).sort((a,b) => b[1].amt - a[1].amt);
   const missingN = all.filter(c => missingOf(c).length).length;
   v.innerHTML = `
@@ -2169,7 +2179,7 @@ async function boot(){
   $$('[data-nores]').forEach(el => el.hidden = S.role === 'researcher');
   document.body.classList.toggle('res', S.role === 'researcher');
   S.names[S.uid] = g.access.full_name || '';
-  $('#logoutBtn').addEventListener('click', async () => { await sb.auth.signOut(); location.replace('login.html'); });
+  $('#logoutBtn').addEventListener('click', async () => { await sb.auth.signOut({ scope: 'local' }); location.replace('login.html'); });
   const db = S.db;
   const chip = $('#roleChip'); chip.hidden = false;
   chip.innerHTML = 'دورك: <b>' + esc(ROLE_LABEL[S.role]) + '</b>';
@@ -2181,7 +2191,7 @@ async function boot(){
   db.collection('cases').onSnapshot(snap => {
     S.live = true;
     if(!S.nidOthers) S.nidOthers = new Map();
-    snap.docChanges().forEach(ch => { if(ch.type==='removed' || (S.role==='researcher' && ch.doc.data().createdBy !== S.uid)){ S.cases.delete(ch.doc.id); if(ch.type==='removed') S.nidOthers.delete(ch.doc.id); else if(ch.doc.data().nationalId) S.nidOthers.set(ch.doc.id, ch.doc.data().nationalId); } else { const dd = ch.doc.data(); S.cases.set(ch.doc.id, {id:ch.doc.id, ...dd, org: dd.org || (dd.createdBy ? '' : 'helm')}); mergeStatus(ch.doc.id); } });
+    snap.docChanges().forEach(ch => { if(ch.type==='removed' || (S.role==='researcher' && ch.doc.data().createdBy !== S.uid)){ S.cases.delete(ch.doc.id); if(ch.type==='removed') S.nidOthers.delete(ch.doc.id); else if(ch.doc.data().nationalId) S.nidOthers.set(ch.doc.id, ch.doc.data().nationalId); } else { const dd = ch.doc.data(); S.cases.set(ch.doc.id, withSp({id:ch.doc.id, ...dd, org: dd.org || (dd.createdBy ? '' : 'helm')})); mergeStatus(ch.doc.id); } });
     if(S.open?.mode==='view' && !S.cases.has(S.open.id)) closeSheet();
     if(S.open?.mode==='form'){ renderAll(); return; }
     schedule();
@@ -2454,67 +2464,170 @@ function donorOptions(m){
   if(!m.donorId && m.donorName) o += '<option value="__legacy" selected>' + esc(m.donorName) + ' (غير مسجّل في المتبرعين)</option>';
   return o;
 }
-function monthlyFromForm(m){
-  const v = $('#f_mDonor').value, d = v && v !== '__legacy' ? S.donors.get(v) : null;
-  return {active: true, amount: num($('#f_mAmt').value) || 0, startDate: $('#f_mStart').value,
-    donorId: d ? d.id : null, donorName: d ? d.name : ((m && m.donorName) || ''), donorPhone: d ? (d.phone || '') : ((m && m.donorPhone) || ''), donorNote: $('#f_dNote').value.trim()};
+/* ---------- sponsorships ----------
+ * A case can have several sponsors at the same time:
+ *   case.sponsors = [{id, donorId, donorName, donorPhone, amount, from:'YYYY-MM', to:'YYYY-MM' or ''}]
+ * "to" empty = still paying. Ended rows stay as history.
+ * case.monthly is kept as a summary of the sponsors active THIS month, so lists, reports and export keep working.
+ * Old cases (before this) have only case.monthly; they are read as one sponsor. */
+const spId = () => 'sp' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function sponsorsOf(c){
+  if(!c) return [];
+  if(Array.isArray(c.sponsors)) return c.sponsors;
+  const m = c.monthly;
+  return m && m.active ? [{id:'sp0', donorId:m.donorId||null, donorName:m.donorName||'', donorPhone:m.donorPhone||'', amount:num(m.amount), from:m.startDate||'', to:''}] : [];
 }
-const casesOfDonor = d => [...S.cases.values()].filter(c => c.monthly && c.monthly.active && (c.monthly.donorId === d.id || (!c.monthly.donorId && d.name && norm(c.monthly.donorName || '') === norm(d.name))));
+const spActive = (sp, ym) => { ym = ym || curYM(); return (!sp.from || sp.from <= ym) && (!sp.to || sp.to >= ym); };
+const spEnded = sp => !!sp.to && sp.to < curYM();
+const spStatus = sp => spActive(sp) ? '<span class="sptag on">مستمرة</span>' : (spEnded(sp) ? '<span class="sptag">انتهت</span>' : '<span class="sptag">لم تبدأ بعد</span>');
+function monthlySummary(list, old){
+  const act = list.filter(sp => spActive(sp)), first = act[0] || {};
+  const froms = act.map(sp => sp.from).filter(Boolean).sort();
+  return {...(old||{}), active: act.length > 0, amount: act.reduce((s, sp) => s + num(sp.amount), 0), startDate: froms[0] || '',
+    donorId: first.donorId || null, donorName: act.map(sp => donorOf(sp).name).filter(Boolean).join(' + '), donorPhone: donorOf(first).phone || ''};
+}
+const withSp = c => Array.isArray(c.sponsors) ? {...c, monthly: monthlySummary(c.sponsors, c.monthly)} : c;
+const spMatch = (sp, d) => sp.donorId ? sp.donorId === d.id : (!!d.name && norm(sp.donorName || '') === norm(d.name));
+// every sponsorship of a donor (current and ended): [{c, sp}]
+const spOfDonor = d => { const out = []; S.cases.forEach(c => sponsorsOf(c).forEach(sp => { if(spMatch(sp, d)) out.push({c, sp}); })); return out; };
+const casesOfDonor = d => spOfDonor(d).filter(x => spActive(x.sp)).map(x => x.c);
+async function saveCaseSp(c, list, logText){
+  const at = new Date().toISOString();
+  const patch = {sponsors: list, monthly: monthlySummary(list, c.monthly), updatedAt: at, updatedBy: S.uid};
+  if(logText) patch.log = [...(c.log||[]), {at, by: S.uid, text: logText}].slice(-60);
+  const ok = await guard(() => S.db.doc('cases/' + c.id).update(patch));
+  if(ok) S.cases.set(c.id, withSp({...c, ...patch}));
+  return ok;
+}
+function spViewHtml(c){
+  const list = sponsorsOf(c), note = (c.monthly||{}).donorNote;
+  if(!list.length) return '<p class="muted" style="margin:0">لا توجد كفالة شهرية مالية لهذه الحالة.</p>' + (note ? '<p class="muted" style="margin:6px 0 0">' + esc(note) + '</p>' : '');
+  const tot = list.filter(sp => spActive(sp)).reduce((s, sp) => s + num(sp.amount), 0);
+  return '<div style="overflow-x:auto"><table class="dtbl"><thead><tr><th>المتبرع</th><th>الهاتف</th><th>المبلغ الشهري</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>' +
+    list.map(sp => { const d = donorOf(sp); return '<tr' + (spActive(sp) ? '' : ' class="ended"') + '><td>' + esc(d.name || '—') + '</td><td class="num" dir="ltr">' + esc(d.phone || '—') + '</td><td class="num">' + money(sp.amount) + '</td><td class="num">' + esc(sp.from ? ymLabel(sp.from) : '—') + '</td><td class="num">' + esc(sp.to ? ymLabel(sp.to) : '—') + '</td><td>' + spStatus(sp) + '</td></tr>'; }).join('') +
+    '</tbody><tfoot><tr><td colspan="2">الإجمالي الشهري الحالي</td><td class="num">' + money(tot) + '</td><td colspan="3"></td></tr></tfoot></table></div>' +
+    (note ? '<p class="muted" style="margin:8px 0 0">' + esc(note) + '</p>' : '');
+}
+const spMonthFields = sp => '<div class="field"><label>المبلغ الشهري (جنيه)</label><input data-f="amount" type="number" min="1" step="1" inputmode="numeric" value="' + esc(sp.amount ?? '') + '" placeholder="500"></div>' +
+  '<div class="field"><label>من شهر</label><input data-f="from" type="month" value="' + esc(sp.from || '') + '"></div>' +
+  '<div class="field"><label>إلى شهر <small class="muted">(فاضي = مستمرة)</small></label><input data-f="to" type="month" value="' + esc(sp.to || '') + '"></div>' +
+  '<button class="btn sm ghost" type="button" data-sprm aria-label="حذف السطر" title="حذف السطر">✕</button>';
+// a sponsor row inside the case form
+function spRowCase(sp){
+  sp = sp || {from: curYM()};
+  return '<div class="sprow" data-spid="' + esc(sp.id || '') + '"><div class="field spw"><label>المتبرع</label><select data-f="donor">' + donorOptions(sp) + '</select></div>' + spMonthFields(sp) + '</div>';
+}
+function spFromCaseForm(c){
+  const old = new Map(sponsorsOf(c).map(sp => [sp.id, sp]));
+  return $$('#spList .sprow').map(row => {
+    const g = f => $('[data-f=' + f + ']', row).value, v = g('donor'), o = old.get(row.dataset.spid) || {};
+    const d = v && v !== '__legacy' ? S.donors.get(v) : null;
+    return {id: row.dataset.spid || spId(), donorId: d ? d.id : null, donorName: d ? d.name : (v === '__legacy' ? (o.donorName || '') : ''), donorPhone: d ? (d.phone || '') : (v === '__legacy' ? (o.donorPhone || '') : ''),
+      amount: num(g('amount')) || 0, from: g('from'), to: g('to'), _v: v};
+  });
+}
+// a case row inside the donor dialog
+function caseOptions(sel){
+  const cs = [...S.cases.values()].filter(c => c.category !== 'rejected' || c.id === sel).sort((a, b) => String(codeOf(a) || '~').localeCompare(String(codeOf(b) || '~'), 'ar', {numeric: true}) || String(a.idName || '').localeCompare(String(b.idName || ''), 'ar'));
+  return '<option value="">— اختر الحالة —</option>' + cs.map(c => '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc((codeOf(c) ? codeOf(c) + ' — ' : '') + (c.idName || 'بدون اسم') + (c.area ? ' (' + c.area + ')' : '')) + '</option>').join('');
+}
+function spRowDonor(x){
+  x = x || {sp: {from: curYM()}};
+  const cid = x.c ? x.c.id : '';
+  return '<div class="sprow" data-spid="' + esc(x.sp.id || '') + '"><div class="field spw"><label>الحالة</label><select data-f="case">' + caseOptions(cid) + '</select></div>' + spMonthFields(x.sp) + '</div>';
+}
 function donorDialog(id, cb){
   if(!S.db){ toast('الحفظ غير متاح في هذا العرض'); return; }
   const d = id ? S.donors.get(id) : {};
+  const withCases = !cb;  // from the donors tab: also edit the cases this donor sponsors
+  const prev = id ? spOfDonor(d) : [];
   const el = document.createElement('div'); el.className = 'confirm';
-  el.innerHTML = '<form class="box" role="dialog" aria-modal="true" style="max-width:460px"><h3>' + (id ? 'تعديل بيانات المتبرع' : 'متبرع جديد') + '</h3><div class="grid" style="margin-top:10px">' +
+  el.innerHTML = '<form class="box" role="dialog" aria-modal="true" style="max-width:' + (withCases ? '820px' : '460px') + ';max-height:calc(100dvh - 32px);overflow-y:auto"><h3>' + (id ? 'تعديل بيانات المتبرع' : 'متبرع جديد') + '</h3><div class="grid" style="margin-top:10px">' +
     '<div class="field span"><label for="dnName">اسم المتبرع <span class="req">*</span></label><input id="dnName" type="text" value="' + esc(d.name || '') + '" placeholder="مثل: أ. خالد محمود"></div>' +
     '<div class="field span"><label for="dnPhone">رقم الهاتف</label><input id="dnPhone" type="tel" dir="ltr" value="' + esc(d.phone || '') + '"></div>' +
     '<div class="field span"><label for="dnNote">ملاحظات</label><input id="dnNote" type="text" value="' + esc(d.note || '') + '" placeholder="يدفع أول كل شهر، يفضّل التواصل واتساب…"></div></div>' +
+    (withCases ? '<div style="margin-top:14px"><b>الحالات اللي بيكفلها</b><p class="muted" style="margin:2px 0 8px;font-size:.82rem">اختار الحالة واكتب بيدفع لها كام في الشهر ومن إمتى. لو وقف، اكتب «إلى شهر» بدل ما تمسح السطر عشان السجل يفضل محفوظ.</p>' +
+      '<div class="splist" id="dnSp">' + prev.map(x => spRowDonor(x)).join('') + '</div>' +
+      '<button class="btn sm" type="button" id="dnSpAdd" style="margin-top:8px">+ حالة</button><div class="sptot" id="dnTot"></div></div>' : '') +
     '<p class="err" id="dnErr"></p><div class="inline" style="margin-top:12px"><button class="btn primary" type="submit">حفظ</button><button class="btn ghost" type="button" data-x>إلغاء</button></div></form>';
   document.body.appendChild(el); $('#dnName', el).focus();
   el.addEventListener('click', e => { if(e.target === el || e.target.closest('[data-x]')) el.remove(); });
+  const spRows = () => $$('#dnSp .sprow', el).map(r => ({spid: r.dataset.spid, cid: $('[data-f=case]', r).value, amount: num($('[data-f=amount]', r).value) || 0, from: $('[data-f=from]', r).value, to: $('[data-f=to]', r).value}));
+  const drawTot = () => { const t = $('#dnTot', el); if(t) t.textContent = 'إجمالي كفالته الشهرية الحالية: ' + money(spRows().filter(r => r.cid && spActive(r)).reduce((s, r) => s + r.amount, 0)); };
+  if(withCases){
+    drawTot();
+    $('#dnSpAdd', el).addEventListener('click', () => { $('#dnSp', el).insertAdjacentHTML('beforeend', spRowDonor(null)); drawTot(); });
+    $('#dnSp', el).addEventListener('click', e => { const b = e.target.closest('[data-sprm]'); if(b){ b.closest('.sprow').remove(); drawTot(); } });
+    $('#dnSp', el).addEventListener('input', drawTot); $('#dnSp', el).addEventListener('change', drawTot);
+  }
   $('form', el).addEventListener('submit', async e => {
     e.preventDefault();
     const name = $('#dnName', el).value.trim(), phone = toLatin($('#dnPhone', el).value.trim()), note = $('#dnNote', el).value.trim();
     if(!name){ $('#dnErr', el).textContent = 'اكتب اسم المتبرع.'; return; }
     if([...S.donors.values()].some(x => x.id !== id && norm(x.name) === norm(name))){ $('#dnErr', el).textContent = 'يوجد متبرع مسجّل بنفس الاسم.'; return; }
+    const rows = withCases ? spRows() : [];
+    for(const r of rows){
+      if(!r.cid){ $('#dnErr', el).textContent = 'اختار الحالة في كل سطر (أو امسح السطر الفاضي).'; return; }
+      if(!(r.amount > 0)){ $('#dnErr', el).textContent = 'اكتب المبلغ الشهري لكل حالة (رقم أكبر من صفر).'; return; }
+      if(r.to && r.from && r.to < r.from){ $('#dnErr', el).textContent = '«إلى شهر» لازم يكون بعد «من شهر».'; return; }
+    }
     const did = id || ('d' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
     const doc = {...(id ? d : {createdAt: new Date().toISOString(), createdBy: S.uid}), name, phone, note, updatedAt: new Date().toISOString()};
     delete doc.id;
+    $('button[type=submit]', el).disabled = true;
     if(await guard(() => S.db.doc('donors/' + did).set(doc), id ? 'تم حفظ بيانات المتبرع' : 'تمت إضافة المتبرع')){
-      S.donors.set(did, {id: did, ...doc}); el.remove(); if(cb) cb(did); if(S.tab === 'donors') renderDonors();
-    }
+      S.donors.set(did, {id: did, ...doc});
+      if(withCases){
+        // rewrite this donor's rows in every case touched (old and new); other donors' rows stay as they are
+        const dOld = {id: did, name: d.name || name};
+        const touched = new Set([...prev.map(x => x.c.id), ...rows.map(r => r.cid)]);
+        let bad = 0;
+        for(const caseId of touched){
+          const c = S.cases.get(caseId); if(!c) continue;
+          const cur = sponsorsOf(c), others = cur.filter(sp => !spMatch(sp, dOld));
+          const mine = rows.filter(r => r.cid === caseId).map(r => ({...(cur.find(sp => sp.id === r.spid) || {}), id: r.spid || spId(), donorId: did, donorName: name, donorPhone: phone, amount: r.amount, from: r.from, to: r.to}));
+          const next = [...others, ...mine];
+          if(Array.isArray(c.sponsors) && JSON.stringify(next) === JSON.stringify(cur)) continue;
+          if(!(await saveCaseSp(c, next, 'تعديل كفالة المتبرع "' + name + '" من تبويب المتبرعين'))) bad++;
+        }
+        if(bad) toast('اتحفظ المتبرع، لكن ' + fmt(bad) + ' حالة ما اتحفظتش — جرّب تاني');
+      }
+      el.remove(); if(cb) cb(did); if(S.tab === 'donors') renderDonors(); renderAll();
+    } else $('button[type=submit]', el).disabled = false;
   });
 }
 async function linkLegacyDonor(name){
-  const cs = [...S.cases.values()].filter(c => c.monthly && c.monthly.active && !c.monthly.donorId && norm(c.monthly.donorName || '') === norm(name));
+  const isLeg = sp => !sp.donorId && norm(sp.donorName || '') === norm(name);
+  const cs = [...S.cases.values()].filter(c => sponsorsOf(c).some(isLeg));
   if(!cs.length) return;
-  const phone = cs.find(c => c.monthly.donorPhone)?.monthly.donorPhone || '';
+  const phone = cs.map(c => sponsorsOf(c).find(sp => isLeg(sp) && sp.donorPhone)).find(Boolean)?.donorPhone || '';
   const did = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const doc = {name, phone, note: '', createdAt: new Date().toISOString(), createdBy: S.uid, updatedAt: new Date().toISOString()};
   if(!(await guard(() => S.db.doc('donors/' + did).set(doc)))) return;
   S.donors.set(did, {id: did, ...doc});
   let ok = 0;
-  for(const c of cs){ if(await guard(() => S.db.doc('cases/' + c.id).update({monthly: {...c.monthly, donorId: did, donorName: name}}))){ c.monthly = {...c.monthly, donorId: did, donorName: name}; ok++; } }
+  for(const c of cs){ if(await saveCaseSp(c, sponsorsOf(c).map(sp => isLeg(sp) ? {...sp, donorId: did, donorName: name} : sp))) ok++; }
   toast('تم تسجيل "' + name + '" وربطه بـ ' + fmt(ok) + ' حالة'); renderDonors();
 }
 function renderDonors(){
   const v = $('#view-donors'); if(!v) return;
   const can = S.canApprove, q = norm(S.dq || '');
-  const ds = donorList().map(d => { const cs = casesOfDonor(d); return {d, cs, amt: cs.reduce((s, c) => s + num(c.monthly.amount), 0)}; });
+  const ds = donorList().map(d => { const all = spOfDonor(d), act = all.filter(x => spActive(x.sp)); return {d, all, act, amt: act.reduce((s, x) => s + num(x.sp.amount), 0)}; });
   const legacy = {};
-  [...S.cases.values()].forEach(c => { const m = c.monthly; if(m && m.active && !m.donorId && m.donorName && ![...S.donors.values()].some(d => norm(d.name) === norm(m.donorName))){ const k = m.donorName.trim(); (legacy[k] = legacy[k] || []).push(c); } });
-  const noDonor = [...S.cases.values()].filter(c => c.monthly && c.monthly.active && !c.monthly.donorId && !c.monthly.donorName);
+  [...S.cases.values()].forEach(c => sponsorsOf(c).forEach(sp => { if(spActive(sp) && !sp.donorId && sp.donorName && ![...S.donors.values()].some(d => norm(d.name) === norm(sp.donorName))){ const k = sp.donorName.trim(); (legacy[k] = legacy[k] || []).push({c, sp}); } }));
+  const noDonor = [...S.cases.values()].filter(c => sponsorsOf(c).some(sp => spActive(sp) && !sp.donorId && !sp.donorName));
   const shown = ds.filter(x => !q || norm(x.d.name + ' ' + (x.d.phone || '')).includes(q));
   const totalAmt = [...S.cases.values()].filter(c => c.monthly && c.monthly.active).reduce((s, c) => s + num(c.monthly.amount), 0);
-  v.innerHTML = '<div class="shead"><div><h2>المتبرعون</h2><p class="muted" style="margin:2px 0 0;font-size:.85rem">سجّل كل متبرع مرة واحدة، ثم اختره من قائمة "المتبرع" في الكفالة الشهرية داخل ملف الحالة.</p></div>' + (can ? '<button class="btn primary" type="button" id="dnAdd">+ متبرع جديد</button>' : '') + '</div>' +
+  v.innerHTML = '<div class="shead"><div><h2>المتبرعون</h2><p class="muted" style="margin:2px 0 0;font-size:.85rem">سجّل المتبرع واختار الحالات اللي بيكفلها وبيدفع لكل حالة كام ومن إمتى. ممكن كمان تضيف الكفالة من داخل ملف الحالة.</p></div>' + (can ? '<button class="btn primary" type="button" id="dnAdd">+ متبرع جديد</button>' : '') + '</div>' +
     '<div class="summary"><div class="stat"><div class="l">المتبرعون المسجّلون</div><div class="v num">' + fmt(ds.length) + '</div></div><div class="stat"><div class="l">حالات مكفولة شهريًا</div><div class="v num">' + fmt([...S.cases.values()].filter(c => c.monthly && c.monthly.active).length) + '</div></div><div class="stat"><div class="l">إجمالي الكفالات شهريًا</div><div class="v num">' + money(totalAmt) + '</div></div></div>' +
     '<div class="toolbar"><div class="field grow"><label for="dnQ">بحث</label><input id="dnQ" type="search" placeholder="اسم المتبرع أو رقمه…" value="' + esc(S.dq || '') + '"></div></div>' +
-    (shown.length ? '<div class="dlist">' + shown.map(x => '<details class="drec"><summary><span class="dn"><b>' + esc(x.d.name) + '</b>' + (x.d.phone ? '<span class="muted num" dir="ltr">' + esc(x.d.phone) + '</span>' : '') + '</span><span class="dc num">' + fmt(x.cs.length) + ' حالة</span><span class="da num">' + money(x.amt) + ' <small>شهريًا</small></span></summary>' +
+    (shown.length ? '<div class="dlist">' + shown.map(x => '<details class="drec"><summary><span class="dn"><b>' + esc(x.d.name) + '</b>' + (x.d.phone ? '<span class="muted num" dir="ltr">' + esc(x.d.phone) + '</span>' : '') + '</span><span class="dc num">' + fmt(x.act.length) + ' حالة</span><span class="da num">' + money(x.amt) + ' <small>شهريًا</small></span></summary>' +
       '<div class="dbody">' + (x.d.note ? '<p class="muted" style="margin:0 0 8px">' + esc(x.d.note) + '</p>' : '') +
-      (x.cs.length ? '<table class="dtbl"><thead><tr><th>الكود</th><th>الحالة</th><th>المنطقة</th><th>المبلغ الشهري</th><th>منذ</th></tr></thead><tbody>' + x.cs.map(c => '<tr><td dir="ltr" class="num">' + esc(codeOf(c) || '—') + '</td><td><button class="lnk" type="button" data-open="' + esc(c.id) + '">' + esc(c.idName || '') + '</button></td><td>' + esc(c.area || '—') + '</td><td class="num">' + money(c.monthly.amount) + '</td><td class="num">' + esc(c.monthly.startDate ? ymLabel(c.monthly.startDate) : '—') + '</td></tr>').join('') + '</tbody><tfoot><tr><td colspan="3">الإجمالي الشهري</td><td class="num">' + money(x.amt) + '</td><td></td></tr></tfoot></table>' : '<p class="muted" style="margin:0">لا يكفل أي حالة حاليًا.</p>') +
-      (can ? '<div class="inline" style="margin-top:10px"><button class="btn sm" type="button" data-dedit="' + esc(x.d.id) + '">تعديل</button>' + (x.cs.length ? '' : '<button class="btn sm danger" type="button" data-ddel="' + esc(x.d.id) + '">حذف</button>') + '</div>' : '') + '</div></details>').join('') + '</div>'
+      (x.all.length ? '<div style="overflow-x:auto"><table class="dtbl"><thead><tr><th>الكود</th><th>الحالة</th><th>المنطقة</th><th>المبلغ الشهري</th><th>من</th><th>إلى</th><th></th></tr></thead><tbody>' + [...x.act, ...x.all.filter(y => !spActive(y.sp))].map(({c, sp}) => '<tr' + (spActive(sp) ? '' : ' class="ended"') + '><td dir="ltr" class="num">' + esc(codeOf(c) || '—') + '</td><td><button class="lnk" type="button" data-open="' + esc(c.id) + '">' + esc(c.idName || '') + '</button></td><td>' + esc(c.area || '—') + '</td><td class="num">' + money(sp.amount) + '</td><td class="num">' + esc(sp.from ? ymLabel(sp.from) : '—') + '</td><td class="num">' + esc(sp.to ? ymLabel(sp.to) : '—') + '</td><td>' + spStatus(sp) + '</td></tr>').join('') + '</tbody><tfoot><tr><td colspan="3">الإجمالي الشهري الحالي</td><td class="num">' + money(x.amt) + '</td><td colspan="3"></td></tr></tfoot></table></div>' : '<p class="muted" style="margin:0">لا يكفل أي حالة حاليًا.</p>') +
+      (can ? '<div class="inline" style="margin-top:10px"><button class="btn sm" type="button" data-dedit="' + esc(x.d.id) + '">تعديل</button>' + (x.all.length ? '' : '<button class="btn sm danger" type="button" data-ddel="' + esc(x.d.id) + '">حذف</button>') + '</div>' : '') + '</div></details>').join('') + '</div>'
       : '<div class="empty section"><h3>' + (ds.length ? 'لا توجد نتائج' : 'لم يُسجَّل أي متبرع بعد') + '</h3><p class="muted">' + (ds.length ? 'جرّب بحثًا آخر.' : (can ? 'اضغط "+ متبرع جديد" لإضافة أول متبرع.' : '')) + '</p></div>') +
     (Object.keys(legacy).length ? '<div class="card section"><h3>أسماء متبرعين مكتوبة في الحالات وغير مسجّلة</h3><p class="muted" style="margin:0 0 8px;font-size:.85rem">هذه الأسماء كُتبت باليد في ملفات الحالات قبل تبويب المتبرعين. سجّلها ليتم ربطها بالحالات تلقائيًا.</p>' +
-      Object.entries(legacy).map(([n, cs]) => '<div class="lrow"><span><b>' + esc(n) + '</b> <span class="muted num">· ' + fmt(cs.length) + ' حالة · ' + money(cs.reduce((s, c) => s + num(c.monthly.amount), 0)) + ' شهريًا</span></span>' + (can ? '<button class="btn sm" type="button" data-dlink="' + esc(n) + '">تسجيل وربط</button>' : '') + '</div>').join('') + '</div>' : '') +
+      Object.entries(legacy).map(([n, cs]) => '<div class="lrow"><span><b>' + esc(n) + '</b> <span class="muted num">· ' + fmt(cs.length) + ' حالة · ' + money(cs.reduce((s, x) => s + num(x.sp.amount), 0)) + ' شهريًا</span></span>' + (can ? '<button class="btn sm" type="button" data-dlink="' + esc(n) + '">تسجيل وربط</button>' : '') + '</div>').join('') + '</div>' : '') +
     (noDonor.length ? '<p class="muted section" style="font-size:.85rem">' + fmt(noDonor.length) + ' حالة مكفولة بدون متبرع محدد: ' + noDonor.slice(0, 8).map(c => '<button class="lnk" type="button" data-open="' + esc(c.id) + '">' + esc(c.idName || '') + '</button>').join('، ') + (noDonor.length > 8 ? '…' : '') + '</p>' : '');
   $('#dnAdd')?.addEventListener('click', () => donorDialog(null));
   const qi = $('#dnQ'); qi.addEventListener('input', () => { S.dq = qi.value; const pos = qi.selectionStart; renderDonors(); const n = $('#dnQ'); n.focus(); try { n.setSelectionRange(pos, pos); } catch(e){} });

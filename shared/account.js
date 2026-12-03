@@ -234,7 +234,7 @@
     if (g.access.is_admin || casesRole === 'admin') me = { isPortalAdmin: !!g.access.is_admin, casesRole: casesRole };
     try { await load(); }
     catch (e) { root.innerHTML = renderMine() + msg('error', errText(e.message)); wireMine(); }
-    document.getElementById('out').onclick = async function () { await g.sb.auth.signOut(); location.replace('login.html'); };
+    document.getElementById('out').onclick = async function () { await g.sb.auth.signOut({ scope: 'local' }); location.replace('login.html'); };
     if (location.hash === '#users') { var el = document.getElementById('users'); if (el) el.scrollIntoView(); }
   })();
 })();

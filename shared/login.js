@@ -115,7 +115,7 @@
       return r.length && r.notDigits && r.match;
     }
     p1.oninput = p2.oninput = check;
-    document.getElementById('out').onclick = async function () { await sb.auth.signOut(); showSignIn(); };
+    document.getElementById('out').onclick = async function () { await sb.auth.signOut({ scope: 'local' }); showSignIn(); };
     document.getElementById('f').onsubmit = async function (ev) {
       ev.preventDefault();
       err.innerHTML = '';
@@ -134,10 +134,10 @@
   // ---------- after a successful sign-in / on page load with a session ----------
   async function afterSignIn() {
     var access = await HelmAuth.myAccess(sb);
-    if (!access) { await sb.auth.signOut(); showSignIn('<b>خطأ:</b> لم يُعثر على بيانات هذا الحساب. تواصل مع المسؤول.'); return; }
+    if (!access) { await sb.auth.signOut({ scope: 'local' }); showSignIn('<b>خطأ:</b> لم يُعثر على بيانات هذا الحساب. تواصل مع المسؤول.'); return; }
     if (access.must_set_password) { showSetPassword(access.full_name); return; }
     if (!access.systems || !access.systems[system]) {
-      await sb.auth.signOut();
+      // stay signed in (the other system still works); signing in with another account replaces the session
       showSignIn('<b>خطأ:</b> هذا الحساب ليس لديه صلاحية دخول ' + esc(sysName) + '.');
       return;
     }
