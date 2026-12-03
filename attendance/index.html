@@ -151,7 +151,7 @@ textarea.inp{min-height:110px;resize:vertical}
 .hero .meta span{display:inline-flex;align-items:center;gap:6px}
 .hero .d{font-weight:700;font-size:22px;line-height:32px}
 .hero p{margin:2px 0 0;font-size:14px;opacity:.95}
-.load{display:grid;place-items:center;height:70vh;text-align:center;color:var(--mute)}.load img{width:200px;margin-bottom:16px}
+.load{display:grid;place-items:center;height:78vh;text-align:center;color:var(--mute);font-weight:600}.load img{width:min(340px,72vw);height:auto;display:block;margin:0 auto 18px;background:transparent;animation:lpulse 1.6s ease-in-out infinite}@keyframes lpulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.75;transform:scale(.97)}}@media(prefers-reduced-motion:reduce){.load img{animation:none}}
 .kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.kv span:first-child{color:var(--mute)}
 .sec{display:flex;align-items:center;gap:8px;margin:16px 0 8px}.sec h2{margin:0;flex:1}
 .money{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
@@ -682,6 +682,8 @@ async function newRecCode(){ if(!isAdmin()) return; const us=me(); const code=ge
 async function doLogout(){ try{ await HELM.sb.auth.signOut({scope:'local'}); }catch(e){} location.replace('login.html'); }
 async function submitUser(f){ if(!isAdmin()){ toast('بس المسؤول يقدر يضيف'); return; } const e=f.elements, em=(e['e'].value||'').trim().toLowerCase(); if(!/^\S+@\S+\.\S+$/.test(em)){ toast('اكتبي إيميل صحيح'); return; } if(S.users.some(x=>emailOf(x)===em)){ toast('الإيميل ده موجود'); return; } const id=uid('u'), d={name:e['name'].value.trim()||em,email:em,username:em,hash:null,createdAt:Date.now()}; S.users=[...S.users,{id,...d}]; dset('users/'+id,d); ui.modal=null; toast('اتضافت ✔ — تدخل بالإيميل وتختار كلمة السر بنفسها'); render(); }
 async function submitPw(f){ const p=f.elements['p'].value, us=S.users.find(x=>x.id===(ui.modal.id||AUTH.uid||sget())); if(!us||p.length<6){ toast('كلمة السر 6 حروف على الأقل'); return; } if(us.id!==(AUTH.uid||sget())&&!isAdmin()) return; const salt=uid('s'), hash=await sha(salt+p); Object.assign(us,{salt,hash}); dupd('users/'+us.id,{salt,hash}); ui.modal=null; toast('اتغيّرت كلمة السر ✔'); render(); }
+// start date for reports: 2026-10-03 -> 3/10/2026
+const fmtJ=j=>{ const d=parseD(j); return d.getDate()+'/'+(d.getMonth()+1)+'/'+d.getFullYear(); };
 async function buildAttPDF(c){
   const st=[...members(c)].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')), ses=sessOf(c.id).filter(held);
   if(!st.length||!ses.length) return null;
@@ -695,16 +697,17 @@ async function buildAttPDF(c){
       if(img){ const lw=130,lh=img.height*lw/img.width; x.globalCompositeOperation='multiply'; x.drawImage(img,W-60-lw,36,lw,lh); x.globalCompositeOperation='source-over'; }
       x.textAlign='right'; x.fillStyle=INK; x.font='700 38px '+SANS; x.fillText('كشف حضور — '+c.name,W-220,72);
       x.fillStyle=M; x.font='400 24px '+SANS; x.fillText((c.teacher||'')+(c.teacher?' • ':'')+st.length+' طالب • '+ses.length+' محاضرة',W-220,108);
-      const X0=W-60, NW=380, CW=Math.min(72,Math.floor((W-120-NW-110)/Math.max(sc.length,1))), TW=110, y0=160, RH=44;
+      const X0=W-60, NW=420, JW=120, CW=Math.min(72,Math.floor((W-120-NW-110)/Math.max(sc.length,1))), TW=110, y0=160, RH=44;
       x.fillStyle=F; x.fillRect(60,y0,W-120,RH+14);
       x.fillStyle='#fff'; x.font='700 22px '+SANS; x.textAlign='right'; x.fillText('الاسم',X0-14,y0+34);
-      x.textAlign='center'; sc.forEach((z,i)=>{ const cx=X0-NW-i*CW-CW/2; const d=parseD(z.date); x.fillText(d.getDate()+'/'+(d.getMonth()+1),cx,y0+34); });
+      x.textAlign='center'; x.fillText('بدأت من',X0-300-JW/2,y0+34); sc.forEach((z,i)=>{ const cx=X0-NW-i*CW-CW/2; const d=parseD(z.date); x.fillText(d.getDate()+'/'+(d.getMonth()+1),cx,y0+34); });
       x.fillText('الحضور',60+TW/2,y0+34);
       rows.forEach((p,ri)=>{ const y=y0+RH+14+ri*RH; if(ri%2===0){ x.fillStyle='#f1f7f3'; x.fillRect(60,y,W-120,RH); }
         x.strokeStyle='#d5e3da'; x.lineWidth=1; x.beginPath(); x.moveTo(60,y+RH); x.lineTo(W-60,y+RH); x.stroke();
-        x.fillStyle=INK; x.font='400 23px '+SANS; x.textAlign='right'; x.fillText((p.name||'').slice(0,34),X0-14,y+31);
-        x.textAlign='center'; sc.forEach((z,i)=>{ const cx=X0-NW-i*CW-CW/2, on=isP(z,p.id); x.fillStyle=on?F:'#b3261e'; x.font='700 24px '+SANS; x.fillText(on?'✓':'✗',cx,y+31); });
-        const n=ses.filter(z=>isP(z,p.id)).length; x.fillStyle=INK; x.font='700 22px '+SANS; x.fillText(n+'/'+ses.length,60+TW/2,y+31);
+        x.fillStyle=INK; x.font='400 23px '+SANS; x.textAlign='right'; x.fillText((p.name||'').slice(0,26),X0-14,y+31);
+        const j=joinOf(c,p.id); x.textAlign='center'; x.fillStyle=M; x.font='400 20px '+SANS; x.fillText(j?fmtJ(j):'من الأول',X0-300-JW/2,y+31);
+        sc.forEach((z,i)=>{ const cx=X0-NW-i*CW-CW/2, on=isP(z,p.id); if(!on&&!counts(c,z,p.id)) return; x.fillStyle=on?F:'#b3261e'; x.font='700 24px '+SANS; x.fillText(on?'✓':'✗',cx,y+31); });
+        const n=ses.filter(z=>isP(z,p.id)).length, of=ses.filter(z=>counts(c,z,p.id)).length; x.fillStyle=INK; x.font='700 22px '+SANS; x.fillText(n+'/'+of,60+TW/2,y+31);
       });
       x.fillStyle=M; x.font='400 20px '+SANS; x.textAlign='center'; x.fillText('صفحة '+pn+' من '+total+' • '+new Date().toLocaleDateString('ar-EG'),W/2,H-28);
       const b=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92)); jp.push(new Uint8Array(await b.arrayBuffer()));
@@ -943,7 +946,7 @@ function viewCourse(){
 }
 // course tabs: [id, icon, label, one-line hint, colour]
 const CTABS=[
-  ['quick','zap','التحضير','سجّلي حضور محاضرة: اختاري المحاضرة، وبعدين اضغطي على اسم كل طالبة حضرت.','#006838'],
+  ['quick','zap','الحضور','سجّلي حضور محاضرة: اختاري المحاضرة، وبعدين اضغطي على اسم كل طالبة حضرت.','#006838'],
   ['grid','check','الجدول','كل المحاضرات وكل الطالبات في جدول واحد. اضغطي على أي مربع عشان تغيّري الحضور.','#1d6fa5'],
   ['members','users','الطلاب','الطالبات في الدورة: إضافة، نظام الحضور والدفع لكل واحدة، ورسائل واتساب.','#7b3fa8'],
   ['lessons','calendar','المحاضرات','مواعيد المحاضرات: إضافة محاضرة، وتقييم كل محاضرة.','#b45f06'],
@@ -1159,8 +1162,8 @@ function viewModal(){
 function exportRows(kind){
   const day=todayStr();
   if(kind==='course'){ const c=course(), st=[...members(c)].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')), ses=sessOf(c.id);
-    const rows=[['م','الاسم','الموبايل','النظام',...ses.map(s=>fmtD(s.date)),'عدد مرات الحضور','نسبة الحضور']];
-    st.forEach((p,i)=>{ const r=stuRate(p.id,c.id); rows.push([i+1,p.name,p.phone||'',MODES[modeOf(c,p)]||'',...ses.map(s=>isP(s,p.id)?'✓':(held(s)&&counts(c,s,p.id)?'✗':'')),r.n,r.t?pc(r.r):'']); });
+    const rows=[['م','الاسم','الموبايل','النظام','بدأت من',...ses.map(s=>fmtD(s.date)),'عدد مرات الحضور','نسبة الحضور']];
+    st.forEach((p,i)=>{ const r=stuRate(p.id,c.id), j=joinOf(c,p.id); rows.push([i+1,p.name,p.phone||'',MODES[modeOf(c,p)]||'',j?fmtJ(j):'من أول الدورة',...ses.map(s=>isP(s,p.id)?'✓':(held(s)&&counts(c,s,p.id)?'✗':'')),r.n,r.t?pc(r.r):'']); });
     return {title:'حضور '+c.name, sub:'✓ حضرت · ✗ غابت · فاضي = محاضرة لسه ماجتش أو قبل ما تنضم — '+fmtD(day), sheet:'الحضور', file:'حضور-'+c.name.replace(/[\\/:*?"<>|]/g,'')+'-'+day, rows}; }
   const rows=[['الاسم','النوع','الموبايل','الإيميل','السن','تاريخ الميلاد','المحافظة','المنطقة','مصدر المعرفة','الوظيفة','المؤهل','النظام','الدورات']];
   [...S.students].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')).forEach(s=>rows.push([s.name,gLabel(s.gender),s.phone||'',s.email||'',ageOf(s)||'',s.birthDate||'',s.governorate||'',s.area||'',s.source||'',s.job||'',s.education||'',MODES[s.mode]||'',coursesOf(s.id).map(c=>c.name).join('، ')]));
