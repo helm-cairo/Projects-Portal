@@ -756,6 +756,7 @@ input.filled-err,select.filled-err{border-color:#b42318!important;box-shadow:0 0
 <script src="../shared/config.js"></script>
 <script src="../shared/helm-auth.js"></script>
 <script src="../shared/helm-db.js"></script>
+<script src="../shared/export.js"></script>
 <script>
 (() => {
 'use strict';
@@ -993,8 +994,7 @@ function renderCases(){
         <div class="field grow"><label for="q">بحث</label><input id="q" type="search" placeholder="الاسم، الكنية، الرقم القومي، رقم الهاتف…" autocomplete="off"></div>
         <div class="field"><label for="fArea">المنطقة</label><select id="fArea"></select></div>
         <div class="field"><label for="fOrg">الجهة</label><select id="fOrg"><option value="all">حلم وإشراقات</option>${Object.entries(ORGS).map(([k,o]) => '<option value="'+k+'">'+o.label+'</option>').join('')}<option value="__none">غير محددة</option></select></div>
-        <button class="btn" id="expCases" type="button">تحميل Excel (CSV)</button>
-        <button class="btn" id="pdfCases" type="button">تحميل PDF</button>
+        <button class="btn" id="expCases" type="button">⬇ تحميل (Excel أو PDF)</button>
       </div>
       <div class="chips" id="catChips"></div>
       <div id="caseList"></div>`;
@@ -1007,8 +1007,7 @@ function renderCases(){
       if(b.dataset.cat) S.filter.cat = b.dataset.cat; else S.filter[b.dataset.flag] = !S.filter[b.dataset.flag];
       renderCases();
     });
-    $('#expCases').addEventListener('click', exportCases);
-    $('#pdfCases').addEventListener('click', pdfCases);
+    $('#expCases').addEventListener('click', () => { if(!filteredCases().length){ toast('لا توجد حالات في العرض الحالي'); return; } HelmExport.choose('سجل الحالات', {excel: async () => exportCases(), pdf: () => pdfCases()}); });
   }
   $('#fArea').innerHTML = '<option value="all">كل المناطق</option>' + areas.map(a => '<option'+(f.area===a?' selected':'')+'>'+esc(a)+'</option>').join('') + '<option value="__none"'+(f.area==='__none'?' selected':'')+'>بدون منطقة</option>';
   $('#catChips').innerHTML =
@@ -1555,8 +1554,8 @@ function drawDist(){
       if(S.deliveries.has(key)) await guard(() => S.db.doc('deliveries/'+key).update({amount:num(inp.value)||null}), 'تم تعديل المبلغ');
     }));
   }
-  $('#dsExp').innerHTML = rows.length ? '<button class="btn" id="dsSheet" type="button">تحميل كشف التوزيع للطباعة</button><button class="btn" id="dsCsv" type="button">تحميل الكشف Excel (CSV)</button>' : '';
-  if(rows.length){ $('#dsSheet').addEventListener('click', exportDistSheet); $('#dsCsv').addEventListener('click', exportDistCsv); }
+  $('#dsExp').innerHTML = rows.length ? '<button class="btn" id="dsCsv" type="button">⬇ تحميل الكشف (Excel أو PDF)</button>' : '';
+  if(rows.length){ $('#dsCsv').addEventListener('click', () => HelmExport.choose('كشف التوزيع', {excel: async () => exportDistCsv(), pdf: () => exportDistPdf()})); }
   drawBulk();
 }
 function syncSelAll(){
@@ -1622,14 +1621,14 @@ function renderMatrix(){
       </div>
       <div class="toolbar" style="margin-top:8px">
         <div class="field" style="flex:1 1 260px"><label for="mxMiss">عرض الأسر التي لم تستلم</label><select id="mxMiss"></select></div>
-        <button class="btn" id="mxCsv" type="button">تحميل الجدول Excel (CSV)</button>
+        <button class="btn" id="mxCsv" type="button">⬇ تحميل الجدول (Excel أو PDF)</button>
       </div>
       <div id="mxNote"></div>
       <div id="mxBox"></div>`;
     v.dataset.built = '1';
     const on = (id, k, ev='change') => $('#'+id).addEventListener(ev, e => { M[k] = e.target.value; if(k==='from'||k==='to') renderMatrix(); else drawMatrix(); });
     on('mxFrom','from'); on('mxTo','to'); on('mxGroup','group'); on('mxArea','area'); on('mxCat','cat'); on('mxQ','q','input'); on('mxMiss','miss');
-    $('#mxCsv').addEventListener('click', exportMatrix);
+    $('#mxCsv').addEventListener('click', () => HelmExport.choose('سجل الاستفادة', {excel: async () => exportMatrix(), pdf: () => exportMatrix('pdf')}));
   }
   if(M.from > M.to){ const t = M.from; M.from = M.to; M.to = t; }
   monthsBetween(M.from, M.to).forEach(ensurePeriod);
@@ -1684,13 +1683,15 @@ function drawMatrix(){
     '<p class="muted" style="font-size:.8rem;margin-top:8px">✓ تم الاستلام (×3 تعني الاستلام 3 مرات خلال الفترة) · — مستحقة ولم تستلم · الخانة المظللة = غير مستحقة لهذا النشاط. اضغط على اسم الأسرة لفتح ملفها.</p>';
   $$('[data-open]', box).forEach(b => b.addEventListener('click', () => openCase(b.dataset.open)));
 }
-function exportMatrix(){
+function exportMatrix(kind){
   const M = S.mx, {acts, byCase, cases} = matrixData();
   const head = ['كود الحالة','الاسم في البطاقة','الكنية','المنطقة','التصنيف', ...acts.map(a => a.name), 'عدد الأنشطة', 'المبالغ'];
   const rows = cases.map(c => { const m = byCase.get(c.id) || {}; let n = 0, cash = 0;
     const cells = acts.map(a => { const l = m[a.id]; if(l){ n++; l.forEach(d => cash += num(d.amount)); return l.length > 1 ? 'استلمت ×'+l.length : 'استلمت'; } return eligible(c,a) ? 'لم تستلم' : ''; });
     return [codeOf(c), c.idName, c.nickname, c.area, CATS[c.category]?.label, ...cells, n, cash||'']; });
-  save('سجل-الاستفادة-'+M.from+'-'+M.to+'.csv', toCsv([head, ...rows]));
+  const file = 'سجل-الاستفادة-'+M.from+'-'+M.to;
+  if(kind === 'pdf') return pdfTable(file, 'سجل الاستفادة', ymLabel(M.from)+' — '+ymLabel(M.to)+' · '+fmt(rows.length)+' أسرة', [head, ...rows], true);
+  xlFile(file, 'سجل الاستفادة', [head, ...rows]);
 }
 
 /* ---------- reports ---------- */
@@ -2113,6 +2114,9 @@ async function showIdImage(fileId, label){
 /* ---------- exports ---------- */
 const csvCell = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s; };
 const toCsv = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+// real Excel (.xlsx) and PDF tables (shared/export.js)
+const xlFile = (file, sheet, rows) => { HelmExport.excel(file + '.xlsx', [{name: sheet, rows}]); toast('تم تحميل الملف'); };
+const pdfTable = (file, title, sub, rows, landscape) => HelmExport.pdf(file + '.pdf', title, sub, rows, {landscape, logo: $('.mark img')?.src || ''});
 async function save(filename, data){
   try {
     const type = /\.csv$/i.test(filename) ? 'text/csv;charset=utf-8' : /\.html?$/i.test(filename) ? 'text/html;charset=utf-8' : /\.json$/i.test(filename) ? 'application/json' : undefined;
@@ -2121,13 +2125,21 @@ async function save(filename, data){
 }
 function exportCases(){
   const head = ['كود الحالة','الجهة','الاستحقاق','اعتمده','تاريخ الاعتماد','الاسم في البطاقة','الكنية','النوع','الرقم القومي','رقم الهاتف','هاتف إضافي','المنطقة','العنوان','الحالة الاجتماعية','عمل الحالة','حالة مرضية','المرض','اسم الزوج/ة','حالته','عمله','عدد الأبناء','الأبناء','المعاش','نوع المعاش','دخل الحالة','دخل إضافي','مصدر الدخل','إجمالي الدخل','السكن','الإيجار','كفالة شهرية','مبلغ الكفالة','بداية الكفالة','المتبرع','هاتف المتبرع','الباحث','تاريخ البحث','سبب الرفض','ملاحظات','تعليقات أخرى'];
-  const rows = filteredCases().map(c => { const m = c.monthly||{}; return [codeOf(c), ORGS[c.org]?.label || '', CATS[c.category]?.label, c.statusBy ? nameOf(c.statusBy) : '', c.statusDate || '', c.idName, c.nickname, c.gender, nidShow(c) ? '‎'+nidShow(c) : '', c.phone, c.phone2, c.area, c.address, c.maritalStatus, c.job, c.sick===true?'نعم':c.sick===false?'لا':'', c.illness, c.spouseName, SPOUSE_ST[c.spouseStatus]||'', c.spouseJob, (c.kids||[]).length, (c.kids||[]).map(k => [k.name,k.gender,k.age?k.age+' سنة':'',k.stage].filter(Boolean).join(' ')).join(' | '), c.pension, c.pensionSource, c.caseIncome, c.otherIncome, c.incomeSource, incomeOf(c).total, c.housing, c.rent, m.active?'نعم':'لا', m.active?m.amount:'', m.active?m.startDate:'', m.donorName, m.donorPhone, c.researcher, c.researchDate, c.category==='rejected' ? c.rejectReason : '', c.notes, c.otherComments]; });
-  save('حالات-فريق-حلم-'+todayISO()+'.csv', toCsv([head, ...rows]));
+  const rows = filteredCases().map(c => { const m = c.monthly||{}; return [codeOf(c), ORGS[c.org]?.label || '', CATS[c.category]?.label, c.statusBy ? nameOf(c.statusBy) : '', c.statusDate || '', c.idName, c.nickname, c.gender, nidShow(c) || '', c.phone, c.phone2, c.area, c.address, c.maritalStatus, c.job, c.sick===true?'نعم':c.sick===false?'لا':'', c.illness, c.spouseName, SPOUSE_ST[c.spouseStatus]||'', c.spouseJob, (c.kids||[]).length, (c.kids||[]).map(k => [k.name,k.gender,k.age?k.age+' سنة':'',k.stage].filter(Boolean).join(' ')).join(' | '), c.pension, c.pensionSource, c.caseIncome, c.otherIncome, c.incomeSource, incomeOf(c).total, c.housing, c.rent, m.active?'نعم':'لا', m.active?m.amount:'', m.active?m.startDate:'', m.donorName, m.donorPhone, c.researcher, c.researchDate, c.category==='rejected' ? c.rejectReason : '', c.notes, c.otherComments]; });
+  xlFile('حالات-فريق-حلم-'+todayISO(), 'الحالات', [head, ...rows]);
+}
+function distTable(){
+  const D = S.dist, act = actById(D.act);
+  const rows = distRows().map((c,i) => { const d = S.deliveries.get(distKey(c.id)); return [i+1, c.idName, c.nickname, nidShow(c) || '', c.phone, c.area, act.money ? num(d?.amount ?? c.monthly?.amount ?? '') || '' : '', d ? 'استلمت' : '', d?.date||'', '']; });
+  return {D, act, rows: [['م','الاسم في البطاقة','الكنية','الرقم القومي','رقم الهاتف','المنطقة','المبلغ','الحالة','تاريخ الاستلام','التوقيع'], ...rows]};
 }
 function exportDistCsv(){
-  const D = S.dist, act = actById(D.act);
-  const rows = distRows().map((c,i) => { const d = S.deliveries.get(distKey(c.id)); return [i+1, c.idName, c.nickname, nidShow(c) ? '‎'+nidShow(c) : '', c.phone, c.area, act.money ? (d?.amount ?? c.monthly?.amount ?? '') : '', d ? 'استلمت' : '', d?.date||'', '']; });
-  save('كشف-'+act.name+'-'+D.ym+'.csv', toCsv([['م','الاسم في البطاقة','الكنية','الرقم القومي','رقم الهاتف','المنطقة','المبلغ','الحالة','تاريخ الاستلام','التوقيع'], ...rows]));
+  const {D, act, rows} = distTable();
+  xlFile('كشف-'+act.name+'-'+D.ym, 'الكشف', rows);
+}
+function exportDistPdf(){
+  const {D, act, rows} = distTable();
+  return pdfTable('كشف-'+act.name+'-'+D.ym, 'كشف '+act.name+' — '+ymLabel(D.ym), (D.area !== 'all' ? D.area + ' · ' : '') + fmt(rows.length - 1) + ' حالة', rows, true);
 }
 function exportDistSheet(){
   const D = S.dist, act = actById(D.act), rows = distRows();

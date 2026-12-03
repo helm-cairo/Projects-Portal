@@ -166,6 +166,7 @@ canvas.cert{width:100%;border:1px solid var(--line);border-radius:14px;backgroun
 <script src="../shared/config.js"></script>
 <script src="../shared/helm-auth.js"></script>
 <script src="../shared/helm-db.js"></script>
+<script src="../shared/export.js"></script>
 <script>
 // Real data is never stored in the code: import your sheet (Excel/CSV) from the students page.
 const SEED = null;
@@ -438,7 +439,8 @@ const A = {
   mailsent(){ const L=mailLinks(); logMsg('mail',ui.msg.ids.filter(i=>S.map[i]&&S.map[i].email),ui.msg.cid,(ui.msg.sub?ui.msg.sub+' — ':'')+ui.msg.tpl); },
   async copyText(d){ const b=document.getElementById(d.el); try{ await navigator.clipboard.writeText(b.value||b.textContent); toast('تم النسخ ✔'); }catch(e){ try{b.select();document.execCommand('copy');toast('اتنسخ ✔');}catch(_){toast('انسخه يدوي');} } },
   anCourse(d){ ui.anCourse=d.id; render(); },
-  csv(d){ ui.modal={type:'csv',kind:d.k}; render(); },
+  csv(d){ const R=exportRows(d.k); ui.modal=null; render(); const logo=new URL('../shared/logo.png',location.href).href;
+    HelmExport.choose(R.title,{excel:async()=>HelmExport.excel(R.file+'.xlsx',[{name:R.sheet,rows:R.rows}]), pdf:()=>HelmExport.pdf(R.file+'.pdf',R.title,R.sub,R.rows,{logo})}); },
   menuDo(d){ ui.modal=null; render(); A[d.go](d); },
   cert(d){ ui.modal={type:'cert',id:d.id,cid:d.cid||ui.cid}; render(); },
   certs(){ ui.modal={type:'certs'}; render(); },
@@ -892,7 +894,7 @@ function viewStudents(){
   const list=visibleStudents();
   const selbar=ui.sel.size?`<div class="selbar"><b>${ui.sel.size} محدد</b><button data-act="msgSel" data-k="wa">💬 واتساب</button><button data-act="msgSel" data-k="mail">✉️ إيميل</button><button data-act="modal" data-t="chooseCourse">📚 دورة</button><button data-act="saveGroup">💾 مجموعة</button><button data-act="selnone">✕</button></div>`:'';
   return header('الطلاب ('+S.students.length+')')+`<div class="wrap">
-  <div class="bar"><button class="btn" data-act="modal" data-t="student">+ طالب</button><button class="btn alt" data-act="modal" data-t="bulk">+ إضافة جماعية</button><button class="btn ghost sm ibx" data-act="xlsTpl" title="تنزيل قالب Excel" aria-label="تنزيل قالب Excel">${ICON('xlsdl')}<span>قالب</span></button><button class="btn ghost sm ibx" data-act="xlsUp" title="رفع ملف Excel" aria-label="رفع ملف Excel">${ICON('xlsup')}<span>رفع</span></button><button class="btn ghost sm" data-act="selall">☑️ تحديد الكل ('+list.length+')</button><button class="btn ghost sm" data-act="csv" data-k="students">CSV</button></div>
+  <div class="bar"><button class="btn" data-act="modal" data-t="student">+ طالب</button><button class="btn alt" data-act="modal" data-t="bulk">+ إضافة جماعية</button><button class="btn ghost sm ibx" data-act="xlsTpl" title="تنزيل قالب Excel" aria-label="تنزيل قالب Excel">${ICON('xlsdl')}<span>قالب</span></button><button class="btn ghost sm ibx" data-act="xlsUp" title="رفع ملف Excel" aria-label="رفع ملف Excel">${ICON('xlsup')}<span>رفع</span></button><button class="btn ghost sm" data-act="selall">☑️ تحديد الكل ('+list.length+')</button><button class="btn ghost sm" data-act="csv" data-k="students">⬇️ تحميل (Excel أو PDF)</button></div>
   ${studentFilters()}${list.map(s=>stuRow(s)).join('')||'<div class="empty">'+(S.students.length?'مفيش نتايج':'لسه مفيش طلاب — أضف أول واحدة')+'</div>'}</div>${selbar}`;
 }
 
@@ -1090,7 +1092,7 @@ function viewModal(){
   if(m.type==='cmenu'){ const c=course(); return wrap('خيارات الدورة',`<div class="mlist">
     <button class="mitem" data-act="modal" data-t="editCourse">${ICON('settings')}<span><b>إعدادات الدورة</b><small>الاسم، الاشتراك الشهري، سعر المحاضرة، المعلمة</small></span></button>
     <button class="mitem" data-act="menuDo" data-go="attPdf">${ICON('file')}<span><b>كشف الحضور PDF</b><small>للطباعة أو الإرسال</small></span></button>
-    <button class="mitem" data-act="csv" data-k="course">${ICON('download')}<span><b>تصدير ملف Excel (CSV)</b><small>الطالبات والحضور في ملف</small></span></button>
+    <button class="mitem" data-act="csv" data-k="course">${ICON('download')}<span><b>تحميل الحضور (Excel أو PDF)</b><small>كل الطالبات وكل المحاضرات في جدول</small></span></button>
     <button class="mitem danger" data-act="modal" data-t="delCourse" data-id="${c.id}">${ICON('trash')}<span><b>حذف الدورة</b><small>بتتمسح الدورة ومحاضراتها</small></span></button></div><div class="acts">${cancel}</div>`); }
   if(m.type==='editCourse'){ const c=course(); return wrap('إعدادات الدورة',`<form onsubmit="event.preventDefault();submitCourseEdit(this)"><label>اسم الدورة</label><input class="inp" name="name" value="${esc(c.name)}"><div class="row2"><div><label>الاشتراك الشهري (جنيه)</label><input class="inp" type="number" name="fee" min="0" value="${c.fee||''}"></div><div><label>نسبة الحضور للشهادة %</label><input class="inp" type="number" name="certMin" min="1" max="100" value="${c.certMin||80}"></div></div><label>سعر المحاضرة الواحدة (للي بتدفع بالمرة)</label><input class="inp" type="number" name="sprice" min="0" value="${c.sessionPrice||''}"><div class="row2"><div><label>اسم الشيخ / المعلمة</label><input class="inp" name="teacher" value="${esc(c.teacher||'')}"></div><div><label>بداية الدورة</label><input class="inp" type="date" name="start" value="${esc(c.startDate||((sessOf(c.id)[0]||{}).date)||'')}"></div></div><label>رابط استبيان التقييم (Google Form)</label><input class="inp" name="survey" dir="ltr" value="${esc(c.surveyUrl||'')}"><div class="acts"><button class="btn">حفظ</button>${cancel}</div></form>`); }
   if(m.type==='pay'){ const c=course(), s=S.map[m.id], per=curPeriod(c), ps=S.payments.filter(p=>p.courseId===c.id&&p.period===per&&p.studentId===m.id), paid=ps.reduce((a,p)=>a+(+p.amount||0),0);
@@ -1117,14 +1119,20 @@ function viewModal(){
     <h2 style="margin-top:14px">🏅 نص الشهادة</h2>
     <label>العنوان</label><input class="inp" name="c_title" value="${esc(CT('title'))}"><label>الجملة الأولى (قبل الاسم)</label><input class="inp" name="c_intro" value="${esc(CT('intro'))}"><label>الجملة بعد الاسم (قبل اسم الدورة)</label><input class="inp" name="c_body" value="${esc(CT('body'))}"><label>رسالة الواتساب اللي بتتبعت مع الشهادة</label><textarea class="inp" name="c_wa" rows="3">${esc(CT('wa'))}</textarea>
     <div class="acts"><button class="btn">حفظ</button><button type="button" class="btn ghost" onclick="resetTpls()">رجوع للافتراضي</button>${cancel}</div></form>`); }
-  if(m.type==='csv'){ return wrap('تصدير CSV',`<textarea class="inp" id="csvbox" rows="9" readonly>${esc(makeCSV(m.kind))}</textarea><div class="acts"><button class="btn" data-act="copyText" data-el="csvbox">نسخ</button>${cancel}</div><div class="sub" style="margin-top:6px">الصقه في Google Sheets أو Excel.</div>`); }
+  // (old CSV text box removed: downloads use HelmExport now)
   const msg={delStudent:'تحذفي الطالب دي من القاعدة ومن كل الدورات؟',delSession:'تحذفي المحاضرة دي وحضورها؟',delCourse:'تحذفي الدورة بمحاضراتها وحضورها؟ (الطلاب هيفضلوا في القاعدة)'}[m.type];
   return wrap('تأكيد',`<p>${msg}</p><div class="acts"><button class="btn red" onclick="confirmDel()">حذف</button>${cancel}</div>`);
 }
-function makeCSV(kind){
-  const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
-  if(kind==='course'){ const c=course(), st=members(c), ses=sessOf(c.id); const L=[['الاسم','الموبايل',...ses.map(s=>s.date),'الإجمالي'].map(q).join(',')]; st.forEach(p=>L.push([p.name,p.phone||'',...ses.map(s=>isP(s,p.id)?1:0),ses.filter(s=>isP(s,p.id)).length].map(q).join(','))); return L.join('\n'); }
-  const L=[['الاسم','النوع','الموبايل','الإيميل','السن','تاريخ الميلاد','المحافظة','مصدر المعرفة','الوظيفة','المؤهل','النظام','الدورات'].map(q).join(',')]; S.students.forEach(s=>L.push([s.name,gLabel(s.gender),s.phone,s.email,ageOf(s)||'',s.birthDate||'',s.governorate,s.source||'',s.job||'',s.education||'',MODES[s.mode]||'',coursesOf(s.id).map(c=>c.name).join(' | ')].map(q).join(','))); return L.join('\n');
+// rows for the "Download: Excel or PDF" box. course = attendance table of the open course; students = all students
+function exportRows(kind){
+  const day=todayStr();
+  if(kind==='course'){ const c=course(), st=[...members(c)].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')), ses=sessOf(c.id);
+    const rows=[['م','الاسم','الموبايل','النظام',...ses.map(s=>fmtD(s.date)),'عدد مرات الحضور','نسبة الحضور']];
+    st.forEach((p,i)=>{ const r=stuRate(p.id,c.id); rows.push([i+1,p.name,p.phone||'',MODES[modeOf(c,p)]||'',...ses.map(s=>isP(s,p.id)?'✓':(held(s)&&counts(c,s,p.id)?'✗':'')),r.n,r.t?pc(r.r):'']); });
+    return {title:'حضور '+c.name, sub:'✓ حضرت · ✗ غابت · فاضي = محاضرة لسه ماجتش أو قبل ما تنضم — '+fmtD(day), sheet:'الحضور', file:'حضور-'+c.name.replace(/[\\/:*?"<>|]/g,'')+'-'+day, rows}; }
+  const rows=[['الاسم','النوع','الموبايل','الإيميل','السن','تاريخ الميلاد','المحافظة','المنطقة','مصدر المعرفة','الوظيفة','المؤهل','النظام','الدورات']];
+  [...S.students].sort((a,b)=>(a.name||'').localeCompare(b.name||'','ar')).forEach(s=>rows.push([s.name,gLabel(s.gender),s.phone||'',s.email||'',ageOf(s)||'',s.birthDate||'',s.governorate||'',s.area||'',s.source||'',s.job||'',s.education||'',MODES[s.mode]||'',coursesOf(s.id).map(c=>c.name).join('، ')]));
+  return {title:'الطلاب', sub:S.students.length+' طالب — '+fmtD(day), sheet:'الطلاب', file:'طلاب-حلم-'+day, rows};
 }
 
 const loadImg = src => new Promise(r=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; });
