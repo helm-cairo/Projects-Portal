@@ -101,6 +101,31 @@ th.nm{background:var(--sunk);z-index:3}
 .modal .grab{display:none}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+/* course page: title row, tab bar, tab hint, filter row, options menu */
+.chead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.chead .cinfo{flex:1;min-width:0;display:flex;flex-direction:column}
+.chead .cinfo b{font-size:19px;line-height:1.4}
+.chead .cinfo small{color:var(--mute);font-size:13px}
+.chead .btn{flex:none}
+.ctabs{position:sticky;top:calc(73px + env(safe-area-inset-top,0px));z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:4px;box-shadow:0 4px 14px rgba(19,38,28,.06)}
+.ctab{display:flex;flex-direction:column;align-items:center;gap:3px;border:0;background:transparent;border-radius:14px;padding:8px 2px 7px;font:inherit;font-size:12.5px;font-weight:700;color:var(--mute);cursor:pointer;min-width:0;transition:background var(--ease),color var(--ease)}
+.ctab .i{width:22px;height:22px;color:var(--tc)}
+.ctab span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ctab:hover{background:var(--bg)}
+.ctab.on{background:var(--tc);color:#fff}.ctab.on .i{color:#fff}
+.chint{font-size:13px;color:var(--mute);margin:10px 4px 12px;line-height:1.7}
+.fbar{display:flex;align-items:center;gap:6px;overflow-x:auto;margin:2px 0 10px;padding-bottom:2px;scrollbar-width:thin}
+.fbar .fl{font-size:12px;color:var(--mute);font-weight:700;white-space:nowrap}
+.fbar .chip{font-size:12.5px;padding:3px 12px}
+.qchips{scrollbar-width:thin}.qchips .chip.fut{border-style:dashed}
+.step{font-weight:700;font-size:15px;margin-bottom:2px}
+.mlist{display:flex;flex-direction:column;gap:8px}
+.mitem{display:flex;align-items:center;gap:12px;text-align:right;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;font:inherit;cursor:pointer;color:var(--ink);width:100%}
+.mitem .i{width:22px;height:22px;color:var(--g2)}
+.mitem span{display:flex;flex-direction:column;min-width:0}
+.mitem small{color:var(--mute);font-size:12px;font-weight:500}
+.mitem:hover{background:var(--sunk)}
+.mitem.danger b,.mitem.danger .i{color:var(--red)}
 .toast{position:fixed;bottom:calc(92px + var(--sb));left:50%;transform:translateX(-50%);background:var(--g2);color:#fff;padding:8px 16px;border-radius:999px;z-index:99;font-size:14px;max-width:90vw;text-align:center}
 .empty{text-align:center;color:var(--mute);padding:32px 12px}
 .track{height:10px;background:var(--sunk);border-radius:999px;overflow:hidden;flex:1}.track i{display:block;height:100%;background:var(--g1)}.track.low i{background:var(--yellow)}.track.bad i{background:var(--red)}
@@ -414,6 +439,7 @@ const A = {
   async copyText(d){ const b=document.getElementById(d.el); try{ await navigator.clipboard.writeText(b.value||b.textContent); toast('تم النسخ ✔'); }catch(e){ try{b.select();document.execCommand('copy');toast('اتنسخ ✔');}catch(_){toast('انسخه يدوي');} } },
   anCourse(d){ ui.anCourse=d.id; render(); },
   csv(d){ ui.modal={type:'csv',kind:d.k}; render(); },
+  menuDo(d){ ui.modal=null; render(); A[d.go](d); },
   cert(d){ ui.modal={type:'cert',id:d.id,cid:d.cid||ui.cid}; render(); },
   certs(){ ui.modal={type:'certs'}; render(); },
   async certSave(){ const cv=document.getElementById('certc'); if(!cv) return; const dl=await claude.use('downloads'); if(!dl){ toast('التحميل مش متاح هنا'); return; } cv.toBlob(async b=>{ try{ await dl.save({filename:'شهادة-'+(S.map[ui.modal.id]||{}).name+'.png',data:b}); toast('اتحفظت الشهادة ✔'); }catch(e){ if(!e||e.code!=='declined') toast('تعذّر التحميل'); } },'image/png'); },
@@ -878,22 +904,31 @@ function viewCourses(){
 }
 function viewCourse(){
   const c=course(); if(!c){ ui.cid=null; return viewCourses(); }
-  const tabs=[['quick','⚡ حضور'],['grid','✅ الجدول'],['members','👩‍🎓 الطلاب'],['lessons','📅 المحاضرات'],['money','💰 الحسابات']];
-  const body={quick:cQuick,grid:cGrid,members:cMembers,lessons:cLessons,money:cMoney}[ui.ctab](c);
-  const acts=`<div class="acts" style="margin:0 0 10px"><button class="btn ghost sm" data-act="modal" data-t="editCourse">⚙️ إعدادات الدورة</button><button class="btn ghost sm" data-act="csv" data-k="course">تصدير CSV</button><button class="btn ghost sm" data-act="attPdf">🖨️ كشف الحضور PDF</button><button class="btn ghost sm" data-act="modal" data-t="delCourse" data-id="${c.id}">حذف الدورة</button></div>`;
-  return header(c.name,true,true)+`<div class="wrap">${acts}<div class="chips">${tabs.map(t=>`<button class="chip ${ui.ctab===t[0]?'on':''}" data-act="ctab" data-t="${t[0]}">${t[1]}</button>`).join('')}</div>${body}</div>`;
+  const t=CTABS.find(x=>x[0]===ui.ctab)||CTABS[0];
+  const body={quick:cQuick,grid:cGrid,members:cMembers,lessons:cLessons,money:cMoney}[t[0]](c);
+  const ses=sessOf(c.id), {t:tot,p}=courseTot(c);
+  const top=`<div class="chead"><div class="cinfo"><b>${esc(c.name)}</b><small>${members(c).length} طالبة • ${ses.length} محاضرة${tot?' • نسبة الحضور '+pc(p/tot):''}</small></div><button class="btn alt sm" data-act="modal" data-t="cmenu">${ICON('settings')} خيارات الدورة</button></div>`;
+  const bar=`<nav class="ctabs" role="tablist" aria-label="أقسام الدورة">${CTABS.map(x=>`<button role="tab" aria-selected="${x[0]===t[0]}" class="ctab ${x[0]===t[0]?'on':''}" style="--tc:${x[4]}" data-act="ctab" data-t="${x[0]}">${ICON(x[1])}<span>${x[2]}</span></button>`).join('')}</nav><div class="chint">${t[3]}</div>`;
+  return header(c.name,true,true)+`<div class="wrap">${top}${bar}${body}</div>`;
 }
+// course tabs: [id, icon, label, one-line hint, colour]
+const CTABS=[
+  ['quick','zap','التحضير','سجّلي حضور محاضرة: اختاري المحاضرة، وبعدين اضغطي على اسم كل طالبة حضرت.','#006838'],
+  ['grid','check','الجدول','كل المحاضرات وكل الطالبات في جدول واحد. اضغطي على أي مربع عشان تغيّري الحضور.','#1d6fa5'],
+  ['members','users','الطلاب','الطالبات في الدورة: إضافة، نظام الحضور والدفع لكل واحدة، ورسائل واتساب.','#7b3fa8'],
+  ['lessons','calendar','المحاضرات','مواعيد المحاضرات: إضافة محاضرة، وتقييم كل محاضرة.','#b45f06'],
+  ['money','wallet','الحسابات','مين دفعت ومين لسه في كل شهر، والمصروفات.','#7a6a00']];
 function cQuick(c){
   const ses=sessOf(c.id), st=gridStudents(c);
   if(!members(c).length) return `<div class="empty">أضف طلاب للدورة من تبويب «الطلاب»</div>`;
   if(!ses.length) return `<div class="empty">أضف محاضرات من تبويب «المحاضرات»</div>`;
   if(!ui.qinit){ ui.qinit=true; const past=ses.filter(held); ui.quick={[(past.length?past[past.length-1]:ses[0]).id]:true}; }
   const sel=ses.filter(s=>ui.quick[s.id]);
-  const chips=`<div class="chips qchips">${ses.map(s=>`<button class="chip ${ui.quick[s.id]?'on':''}" data-act="qsel" data-s="${s.id}">${fmtD(s.date)} <small>${dayName(s.date)}</small></button>`).join('')}</div>`;
+  const chips=`<div class="chips qchips">${ses.map(s=>`<button class="chip ${ui.quick[s.id]?'on':''} ${held(s)?'':'fut'}" data-act="qsel" data-s="${s.id}" title="${held(s)?'':'محاضرة لسه ماجتش'}">${fmtD(s.date)} <small>${dayName(s.date)}</small></button>`).join('')}</div>`;
   const list=st.map(p=>{ const k=sel.filter(s=>isP(s,p.id)).length, cls=sel.length&&k===sel.length?'all':''; return `<div class="q ${cls}" data-act="qtap" data-p="${p.id}"><span class="chk ${cls==='all'?'on':(cls==='part'?'part':'')}">${cls==='all'?'✓':(cls==='part'?'–':'')}</span><span class="n">${esc(p.name)}</span></div>`; }).join('');
   const all=st.filter(p=>sel.length&&sel.every(s=>isP(s,p.id))).length;
-  return `<div class="card"><b>اختر محاضرة أو أكتر</b><div class="sub" style="margin-bottom:8px">الضغطة على الاسم بتسجّل الحضور في كل اللي مختاراهم مرة واحدة</div>${chips}<div class="bar" style="margin:0"><span class="count">حاضرة: ${all} / ${st.length}</span><span style="flex:1"></span><button class="btn sm" data-act="qall" data-v="1">تحضير الكل</button><button class="btn sm ghost" data-act="qall" data-v="0">مسح</button></div></div>
-  ${modeChips(c)}<div class="bar"><input type="search" id="q" placeholder="ابحث على اسم" value="${esc(ui.q)}"></div>${list||'<div class="empty">مفيش نتايج</div>'}`;
+  return `<div class="card"><div class="step">١) اختاري المحاضرة</div><div class="sub" style="margin-bottom:8px">ممكن تختاري أكتر من محاضرة، والضغطة على الاسم هتسجّل الحضور فيهم كلهم مرة واحدة.</div>${chips}<div class="bar" style="margin:0"><span class="count">حاضرة: ${all} / ${st.length}</span><span style="flex:1"></span><button class="btn sm" data-act="qall" data-v="1">تحضير الكل</button><button class="btn sm ghost" data-act="qall" data-v="0">مسح</button></div></div>
+  <div class="step" style="margin:14px 4px 6px">٢) اضغطي على اسم كل طالبة حضرت</div>${modeChips(c)}<div class="bar"><input type="search" id="q" placeholder="ابحثي باسم الطالبة" value="${esc(ui.q)}"></div>${list||'<div class="empty">مفيش نتايج</div>'}`;
 }
 function cGrid(c){
   const ses=sessOf(c.id), st=gridStudents(c);
@@ -904,7 +939,7 @@ function cGrid(c){
 }
 function modeChips(c){
   const m0=members(c); const cnt=k=>m0.filter(s=>(modeOf(c,s)||'none')===k).length;
-  return `<div class="chips">${[['all','الكل',m0.length],...Object.entries(MODES).map(([k,v])=>[k,v,cnt(k)]),['none','غير محدد',cnt('none')]].map(([k,v,n])=>`<button class="chip ${ui.mm===k?'on':''}" data-act="mmode" data-v="${k}">${v} (${n})</button>`).join('')}</div>`;
+  return `<div class="fbar"><span class="fl">اعرضي:</span>${[['all','الكل',m0.length],...Object.entries(MODES).map(([k,v])=>[k,v,cnt(k)]),['none','غير محدد',cnt('none')]].map(([k,v,n])=>`<button class="chip ${ui.mm===k?'on':''}" data-act="mmode" data-v="${k}">${v} (${n})</button>`).join('')}</div>`;
 }
 function memRow(c,s,sub){ const r=stuRate(s.id,c.id), on=ui.msel.has(s.id), md=modeOf(c,s);return `<div class="srow ${on?'sel':''}" data-act="detail" data-id="${s.id}"><span class="chk ${on?'on':''}" data-act="msel" data-id="${s.id}">${on?'✓':''}</span><span class="av mi ${md?'m-'+md:'m-none'}" data-act="cycleMode" data-id="${s.id}" title="${md?MODES[md]:'حددي النظام'}">${MI[md||'none']}</span><div class="info"><b>${esc(s.name)}</b><small>${sub||''}${joinOf(c,s.id)?'من '+fmtD(joinOf(c,s.id))+' • ':''}${planAt(c,s.id,todayStr())!=='monthly'?PLANS[planAt(c,s.id,todayStr())]+' • ':''}حضور ${r.n}/${r.t} (${pc(r.r)})</small></div>${waBtn(s)}<button class="btn ghost sm xbtn" data-act="modal" data-t="enroll" data-id="${s.id}" data-k="${c.id}" title="تاريخ الانضمام / إيقاف">⚙️</button></div>`; }
 function cMembers(c){
@@ -1052,6 +1087,11 @@ function viewModal(){
       <div class="sub" style="margin:4px 0 10px">لو غيّرتي النظام، التغيير بيبدأ من اليوم اللي جنبه، واللي قبله بيفضل زي ما هو. الأونلاين بيتحسبوا حاضرين لوحدهم (تقدري تشيلي الحضور بإيدك من الجدول).</div>
       ${mh.length||ph.length?`<div class="sub" style="margin-bottom:10px"><b>السجل:</b> ${mh.map(e=>d(e)+': '+(MODES[e.mode]||'غير محدد')).join(' ← ')}${mh.length&&ph.length?'<br>':''}${ph.map(e=>d(e)+': '+PLANS[e.plan]).join(' ← ')}</div>`:''}`; })()}
     <div class="acts"><button class="btn">حفظ</button>${cancel}</div></form><div class="acts"><button class="btn ghost sm" data-act="unenroll" data-id="${s.id}" data-k="${c.id}">شيلها من الدورة نهائياً</button></div>`); }
+  if(m.type==='cmenu'){ const c=course(); return wrap('خيارات الدورة',`<div class="mlist">
+    <button class="mitem" data-act="modal" data-t="editCourse">${ICON('settings')}<span><b>إعدادات الدورة</b><small>الاسم، الاشتراك الشهري، سعر المحاضرة، المعلمة</small></span></button>
+    <button class="mitem" data-act="menuDo" data-go="attPdf">${ICON('file')}<span><b>كشف الحضور PDF</b><small>للطباعة أو الإرسال</small></span></button>
+    <button class="mitem" data-act="csv" data-k="course">${ICON('download')}<span><b>تصدير ملف Excel (CSV)</b><small>الطالبات والحضور في ملف</small></span></button>
+    <button class="mitem danger" data-act="modal" data-t="delCourse" data-id="${c.id}">${ICON('trash')}<span><b>حذف الدورة</b><small>بتتمسح الدورة ومحاضراتها</small></span></button></div><div class="acts">${cancel}</div>`); }
   if(m.type==='editCourse'){ const c=course(); return wrap('إعدادات الدورة',`<form onsubmit="event.preventDefault();submitCourseEdit(this)"><label>اسم الدورة</label><input class="inp" name="name" value="${esc(c.name)}"><div class="row2"><div><label>الاشتراك الشهري (جنيه)</label><input class="inp" type="number" name="fee" min="0" value="${c.fee||''}"></div><div><label>نسبة الحضور للشهادة %</label><input class="inp" type="number" name="certMin" min="1" max="100" value="${c.certMin||80}"></div></div><label>سعر المحاضرة الواحدة (للي بتدفع بالمرة)</label><input class="inp" type="number" name="sprice" min="0" value="${c.sessionPrice||''}"><div class="row2"><div><label>اسم الشيخ / المعلمة</label><input class="inp" name="teacher" value="${esc(c.teacher||'')}"></div><div><label>بداية الدورة</label><input class="inp" type="date" name="start" value="${esc(c.startDate||((sessOf(c.id)[0]||{}).date)||'')}"></div></div><label>رابط استبيان التقييم (Google Form)</label><input class="inp" name="survey" dir="ltr" value="${esc(c.surveyUrl||'')}"><div class="acts"><button class="btn">حفظ</button>${cancel}</div></form>`); }
   if(m.type==='pay'){ const c=course(), s=S.map[m.id], per=curPeriod(c), ps=S.payments.filter(p=>p.courseId===c.id&&p.period===per&&p.studentId===m.id), paid=ps.reduce((a,p)=>a+(+p.amount||0),0);
     return wrap(esc(s.name)+' — '+mLabel(per),`${ps.map(p=>`<div class="kv"><span>${nf(p.amount)} جنيه — <b>${esc(methLabel(p.method))}</b>${p.note?' — '+esc(p.note):''}</span><span><button class="btn ghost sm" data-act="delPay" data-id="${p.id}">✕</button></span></div>`).join('')}
