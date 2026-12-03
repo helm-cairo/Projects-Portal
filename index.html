@@ -156,6 +156,10 @@ a{color:var(--brand-forest)}
 
 
 /* ---------- قائمة الأنظمة (الثلاث شرطات) ---------- */
+.out-btn{position:fixed;top:16px;right:16px;z-index:41;height:40px;padding:0 14px;border-radius:999px;border:0;background:var(--surface);color:var(--brand-forest);box-shadow:0 6px 18px rgba(0,0,0,.22);display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.out-btn svg{width:18px;height:18px}
+.out-btn:hover{background:#fdecea;color:#b42318}
+.out-btn[hidden]{display:none}
 .menu-btn{position:fixed;top:16px;left:16px;z-index:43;width:48px;height:48px;border-radius:50%;border:0;background:var(--surface);color:var(--brand-forest);box-shadow:0 6px 18px rgba(0,0,0,.22);display:grid;place-items:center;cursor:pointer;transition:background-color .18s ease-out,transform .2s ease-out}
 .menu-btn:hover{background:var(--surface-sunken);transform:scale(1.06)}
 .menu-btn svg{width:24px;height:24px;overflow:visible}
@@ -215,6 +219,9 @@ footer b{font-family:var(--f-display);font-size:20px}
 <button class="menu-btn" id="menuBtn" type="button" aria-label="قائمة الأنظمة" aria-expanded="false" aria-controls="drawer">
   <svg viewBox="0 0 24 24" aria-hidden="true"><line class="l1" x1="4" y1="7" x2="20" y2="7"/><line class="l2" x1="4" y1="12" x2="20" y2="12"/><line class="l3" x1="4" y1="17" x2="20" y2="17"/></svg>
 </button>
+<button class="out-btn" id="outBtn" type="button" hidden title="تسجيل الخروج من كل الأنظمة على الجهاز ده">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>خروج</span>
+</button>
 <div class="scrim" id="scrim"></div>
 <nav class="drawer" id="drawer" aria-label="قائمة الأنظمة">
   <h2>أنظمة حلم</h2>
@@ -251,7 +258,7 @@ footer b{font-family:var(--f-display);font-size:20px}
   <section class="band band-mint" id="systems" aria-labelledby="systems-title" style="padding-top:var(--space-4)">
     <div class="wrap">
       <h2 class="section-title reveal" id="systems-title">الأنظمة</h2>
-      <p class="section-sub reveal">لكل نظام تسجيل دخول خاص به، ويُفتح في صفحة مستقلة.</p>
+      <p class="section-sub reveal">تسجيل دخول واحد يفتح كل الأنظمة اللي ليكي صلاحية عليها، وبتفضلي داخلة لحد ما تدوسي «خروج».</p>
 
       <div class="grid">
         <!-- 1: حضور الدروس -->
@@ -450,6 +457,26 @@ document.querySelectorAll("a[data-system]").forEach(function(a){
       else { go.disabled=false; show("خطأ: الرمز غير صحيح، حاولي مرة أخرى."); }
       pin.focus();
     }
+  });
+})();
+
+/* ---------- تسجيل الخروج: يظهر بس لو في حساب داخل على الجهاز ده ---------- */
+(function(){
+  var KEYS=["helm-auth","helm-attendance-auth","helm-cases-auth"], b=document.getElementById("outBtn");
+  function signedIn(){ try{ return KEYS.some(function(k){ return !!localStorage.getItem(k); }); }catch(e){ return false; } }
+  function load(src){ return new Promise(function(ok,no){ var s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=no; document.head.appendChild(s); }); }
+  b.hidden=!signedIn();
+  b.addEventListener("click", async function(){
+    b.disabled=true; b.querySelector("span").textContent="جاري الخروج…";
+    try{
+      await load("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js");
+      await load("shared/config.js"); await load("shared/helm-auth.js");
+      var sb=window.HelmAuth&&HelmAuth.client("attendance");
+      if(sb) await sb.auth.signOut({scope:"local"});
+    }catch(e){}
+    try{ KEYS.forEach(function(k){ localStorage.removeItem(k); }); }catch(e){}
+    b.querySelector("span").textContent="تم تسجيل الخروج ✓";
+    setTimeout(function(){ b.hidden=true; b.disabled=false; b.querySelector("span").textContent="خروج"; }, 1800);
   });
 })();
 

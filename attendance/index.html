@@ -29,6 +29,9 @@ a{color:inherit;text-decoration:none}
 .hd .portal:hover{background:#d3e6db}
 .hd .portal .i{width:18px;height:18px}
 @media(max-width:360px){.hd .portal span{display:none}}
+.hd .portal.out{background:#fff;border:1px solid var(--line);color:var(--mute);cursor:pointer;font:inherit;font-weight:600;font-size:14px}
+.hd .portal.out:hover{background:#fdecea;color:var(--red);border-color:#f3c5c0}
+@media(max-width:480px){.hd .portal.out span{display:none}.hd .portal.out{padding:0 10px}}
 .wrap{max-width:720px;margin:0 auto;padding:16px}
 h2{font-size:18px;line-height:28px;margin:0 0 8px;color:var(--ink);font-weight:700;display:flex;align-items:center;gap:8px}
 h2 .i{color:var(--g2)}
@@ -157,6 +160,24 @@ textarea.inp{min-height:110px;resize:vertical}
 .logrow{padding:8px 2px;border-bottom:1px solid var(--line);font-size:14px}.logrow small{color:var(--mute)}
 canvas.cert{width:100%;border:1px solid var(--line);border-radius:14px;background:#fff}
 @media(max-width:560px){.row2{grid-template-columns:1fr}.wrap{padding:16px}}
+/* students page: actions row, filter card, results line */
+.stools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.stools .btn .i{width:18px;height:18px}
+.fcard{background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px;box-shadow:0 4px 14px rgba(19,38,28,.04)}
+.sbox{position:relative}
+.sbox .i{position:absolute;right:13px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--mute);pointer-events:none}
+.sbox input{width:100%;padding:10px 40px 10px 12px;font-size:14px;border-radius:12px}
+.fgrid{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:8px;margin-top:10px;align-items:center}
+.fgrid select{width:100%;min-width:0;font-size:13px;padding:7px 8px;border-radius:10px;text-overflow:ellipsis}
+.fgrid select.set{border-color:var(--g2);background:var(--sunk);font-weight:700}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
+.seg button{border:0;background:transparent;padding:5px 14px;border-radius:9px;font:inherit;font-weight:700;font-size:13px;color:var(--mute);cursor:pointer;white-space:nowrap}
+.seg button.on{background:var(--g2);color:#fff}
+.rline{display:flex;align-items:center;gap:6px;margin:2px 4px 8px;font-size:13px;color:var(--mute)}
+.rline b{color:var(--ink);font-size:14px}.rline .sp{flex:1}
+.rline .lk{border:0;background:none;color:var(--g2);font:inherit;font-weight:700;cursor:pointer;padding:4px 6px;border-radius:8px;display:inline-flex;align-items:center;gap:4px}
+.rline .lk:hover{background:var(--sunk)}.rline .lk .i{width:16px;height:16px}
+@media(max-width:600px){.stools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.stools .btn{justify-content:center;padding-inline:6px;font-size:13.5px;white-space:nowrap;min-width:0}.fgrid{grid-template-columns:1fr 1fr}.fgrid .seg{display:flex}.fgrid .seg button{flex:1;padding:5px 6px}.fgrid #fAge{order:1}.fgrid #fCourse{order:2}.fgrid #fGov{order:3}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -236,6 +257,9 @@ const IC={
  alert:'<path d="M12 4 2.5 20h19z"/><path d="M12 10v5M12 17.5v.5"/>',
  settings:'<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>',
  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+ search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+ logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',
  file:'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
  send:'<path d="m3 11 18-8-8 18-2.5-7.5z"/>',
  userx:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M17 8l5 5M22 8l-5 5"/>',
@@ -359,6 +383,7 @@ const A = {
   selmode(){ ui.selMode=!ui.selMode; if(!ui.selMode) ui.sel=new Set(); render(); },
   tsel(d){ const set=d.set==='pick'?ui.pick:ui.sel; set.has(d.id)?set.delete(d.id):set.add(d.id); render(); },
   selall(){ visibleStudents().forEach(s=>ui.sel.add(s.id)); ui.selMode=true; render(); },
+  clrf(){ ui.q=''; ui.fGender=ui.fGov=ui.fCourse=ui.fAge='all'; render(); },
   selnone(){ ui.sel=new Set(); ui.selMode=false; render(); },
   pickall(){ pickList().forEach(s=>ui.pick.add(s.id)); render(); },
   picknone(){ ui.pick=new Set(); render(); },
@@ -864,7 +889,7 @@ function stuRow(s,set){
   const info=[s.governorate,s.area,ageOf(s)?ageOf(s)+' سنة':'',s.phone&&!s.phone.startsWith('@')?s.phone:''].filter(Boolean).map(esc).join(' • ');
   return `<div class="srow ${on?'sel':''}" data-act="${picking?'tsel':'detail'}" data-id="${s.id}" data-set="${set||'sel'}">${picking?`<span class="chk ${on?'on':''}">${on?'✓':''}</span>`:`<span class="chk ${on?'on':''}" data-act="tsel" data-id="${s.id}" data-set="sel">${on?'✓':''}</span>`}<div class="info"><b>${esc(s.name)}</b><small>${info||'—'}</small></div>${picking?'':waBtn(s)}</div>`;
 }
-const header = (title,back,disp) => `<div class="hd"><a href="../" aria-label="البوابة"><img src="${LOGO}" alt="حلم"></a><div class="t" aria-label="${esc(title)}"></div><a class="portal" href="../">${ICON('home')}<span>البوابة</span></a>${back?`<button class="back" data-act="back" aria-label="رجوع">${ICON('arrow')}</button>`:''}</div>`;
+const header = (title,back,disp) => `<div class="hd"><a href="../" aria-label="البوابة"><img src="${LOGO}" alt="حلم"></a><div class="t" aria-label="${esc(title)}"></div><a class="portal" href="../">${ICON('home')}<span>البوابة</span></a><button class="portal out" type="button" data-act="logout" title="تسجيل الخروج" aria-label="تسجيل الخروج">${ICON('logout')}<span>خروج</span></button>${back?`<button class="back" data-act="back" aria-label="رجوع">${ICON('arrow')}</button>`:''}</div>`;
 function nav(){ const t=[['home','home','الرئيسية'],['students','users','الطلاب'],['courses','book','الدورات'],['analytics','chart','التحليلات'],['more','more','المزيد']]; return `<div class="nav">${t.map(x=>`<button class="${ui.tab===x[0]?'on':''}" data-act="nav" data-t="${x[0]}"><i>${ICON(x[1])}</i>${x[2]}</button>`).join('')}</div>`; }
 
 function courseStart(c){ const s=c.startDate||((sessOf(c.id)[0]||{}).date); if(!s) return ''; const d=parseD(s); return d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear(); }
@@ -884,18 +909,21 @@ function viewHome(){
 
 function studentFilters(){
   const govs=[...new Set(S.students.map(s=>s.governorate).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
-  return `<div class="chips">${[['all','الكل'],['f','بنات'],['m','أولاد']].map(g=>`<button class="chip ${ui.fGender===g[0]?'on':''}" data-act="setf" data-k="fGender" data-v="${g[0]}">${g[1]}</button>`).join('')}</div>
-  <div class="bar"><input type="search" id="q" placeholder="اسم / موبايل / إيميل" value="${esc(ui.q)}"></div>
-  <div class="bar"><select id="fCourse"><option value="all">كل الدورات</option><option value="none" ${ui.fCourse==='none'?'selected':''}>مش في أي دورة</option>${S.courses.map(c=>`<option value="${c.id}" ${ui.fCourse===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}${S.groups.map(g=>`<option value="g:${g.id}" ${ui.fCourse==='g:'+g.id?'selected':''}>مجموعة: ${esc(g.name)}</option>`).join('')}</select>
-  <select id="fGov"><option value="all">كل المحافظات</option>${govs.map(g=>`<option ${ui.fGov===g?'selected':''}>${esc(g)}</option>`).join('')}</select>
-  <select id="fAge"><option value="all">كل الأعمار</option>${AGEB.map(a=>`<option ${ui.fAge===a?'selected':''}>${a}</option>`).join('')}</select></div>`;
+  const on=k=>ui[k]!=='all'?'class="set"':'';
+  return `<div class="fcard"><div class="sbox">${ICON('search')}<input type="search" id="q" placeholder="ابحثي بالاسم أو الموبايل أو الإيميل" value="${esc(ui.q)}"></div>
+  <div class="fgrid"><div class="seg" role="group" aria-label="النوع">${[['all','الكل'],['f','بنات'],['m','أولاد']].map(g=>`<button class="${ui.fGender===g[0]?'on':''}" aria-pressed="${ui.fGender===g[0]}" data-act="setf" data-k="fGender" data-v="${g[0]}">${g[1]}</button>`).join('')}</div>
+  <select id="fCourse" ${on('fCourse')} aria-label="الدورة"><option value="all">كل الدورات</option><option value="none" ${ui.fCourse==='none'?'selected':''}>مش في أي دورة</option>${S.courses.map(c=>`<option value="${c.id}" ${ui.fCourse===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}${S.groups.map(g=>`<option value="g:${g.id}" ${ui.fCourse==='g:'+g.id?'selected':''}>مجموعة: ${esc(g.name)}</option>`).join('')}</select>
+  <select id="fGov" ${on('fGov')} aria-label="المحافظة"><option value="all">كل المحافظات</option>${govs.map(g=>`<option ${ui.fGov===g?'selected':''}>${esc(g)}</option>`).join('')}</select>
+  <select id="fAge" ${on('fAge')} aria-label="السن"><option value="all">كل الأعمار</option>${AGEB.map(a=>`<option ${ui.fAge===a?'selected':''}>${a}</option>`).join('')}</select></div></div>`;
 }
 function viewStudents(){
   const list=visibleStudents();
   const selbar=ui.sel.size?`<div class="selbar"><b>${ui.sel.size} محدد</b><button data-act="msgSel" data-k="wa">💬 واتساب</button><button data-act="msgSel" data-k="mail">✉️ إيميل</button><button data-act="modal" data-t="chooseCourse">📚 دورة</button><button data-act="saveGroup">💾 مجموعة</button><button data-act="selnone">✕</button></div>`:'';
+  const filtered=ui.q||[ui.fGender,ui.fGov,ui.fCourse,ui.fAge].some(v=>v!=='all');
+  const tools=`<div class="stools"><button class="btn" data-act="modal" data-t="student">${ICON('plus')} طالب</button><button class="btn alt" data-act="modal" data-t="bulk">${ICON('users')} إضافة جماعية</button><button class="btn alt" data-act="modal" data-t="stuFiles">${ICON('xlsdl')} ملفات Excel</button></div>`;
+  const rline=`<div class="rline"><span><b>${list.length}</b> ${filtered?'من '+S.students.length+' طالب':'طالب'}</span>${filtered?'<button class="lk" data-act="clrf">مسح الفلاتر</button>':''}<span class="sp"></span>${list.length?`<button class="lk" data-act="selall">${ICON('check')} تحديد الكل</button>`:''}</div>`;
   return header('الطلاب ('+S.students.length+')')+`<div class="wrap">
-  <div class="bar"><button class="btn" data-act="modal" data-t="student">+ طالب</button><button class="btn alt" data-act="modal" data-t="bulk">+ إضافة جماعية</button><button class="btn ghost sm ibx" data-act="xlsTpl" title="تنزيل قالب Excel" aria-label="تنزيل قالب Excel">${ICON('xlsdl')}<span>قالب</span></button><button class="btn ghost sm ibx" data-act="xlsUp" title="رفع ملف Excel" aria-label="رفع ملف Excel">${ICON('xlsup')}<span>رفع</span></button><button class="btn ghost sm" data-act="selall">☑️ تحديد الكل ('+list.length+')</button><button class="btn ghost sm" data-act="csv" data-k="students">⬇️ تحميل (Excel أو PDF)</button></div>
-  ${studentFilters()}${list.map(s=>stuRow(s)).join('')||'<div class="empty">'+(S.students.length?'مفيش نتايج':'لسه مفيش طلاب — أضف أول واحدة')+'</div>'}</div>${selbar}`;
+  ${tools}${studentFilters()}${rline}${list.map(s=>stuRow(s)).join('')||'<div class="empty">'+(S.students.length?'مفيش نتايج':'لسه مفيش طلاب — أضف أول واحدة')+'</div>'}</div>${selbar}`;
 }
 
 function viewCourses(){
@@ -1089,6 +1117,10 @@ function viewModal(){
       <div class="sub" style="margin:4px 0 10px">لو غيّرتي النظام، التغيير بيبدأ من اليوم اللي جنبه، واللي قبله بيفضل زي ما هو. الأونلاين بيتحسبوا حاضرين لوحدهم (تقدري تشيلي الحضور بإيدك من الجدول).</div>
       ${mh.length||ph.length?`<div class="sub" style="margin-bottom:10px"><b>السجل:</b> ${mh.map(e=>d(e)+': '+(MODES[e.mode]||'غير محدد')).join(' ← ')}${mh.length&&ph.length?'<br>':''}${ph.map(e=>d(e)+': '+PLANS[e.plan]).join(' ← ')}</div>`:''}`; })()}
     <div class="acts"><button class="btn">حفظ</button>${cancel}</div></form><div class="acts"><button class="btn ghost sm" data-act="unenroll" data-id="${s.id}" data-k="${c.id}">شيلها من الدورة نهائياً</button></div>`); }
+  if(m.type==='stuFiles'){ return wrap('ملفات Excel',`<div class="mlist">
+    <button class="mitem" data-act="menuDo" data-go="xlsUp">${ICON('xlsup')}<span><b>رفع ملف Excel</b><small>إضافة طلاب كتير مرة واحدة من شيت</small></span></button>
+    <button class="mitem" data-act="menuDo" data-go="xlsTpl">${ICON('xlsdl')}<span><b>تنزيل القالب الفاضي</b><small>شيت جاهز بالأعمدة الصح، املئيه وارفعيه</small></span></button>
+    <button class="mitem" data-act="csv" data-k="students">${ICON('download')}<span><b>تحميل كل الطلاب</b><small>كل البيانات في ملف Excel أو PDF</small></span></button></div><div class="acts">${cancel}</div>`); }
   if(m.type==='cmenu'){ const c=course(); return wrap('خيارات الدورة',`<div class="mlist">
     <button class="mitem" data-act="modal" data-t="editCourse">${ICON('settings')}<span><b>إعدادات الدورة</b><small>الاسم، الاشتراك الشهري، سعر المحاضرة، المعلمة</small></span></button>
     <button class="mitem" data-act="menuDo" data-go="attPdf">${ICON('file')}<span><b>كشف الحضور PDF</b><small>للطباعة أو الإرسال</small></span></button>
