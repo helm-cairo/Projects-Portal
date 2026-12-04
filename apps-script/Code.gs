@@ -10,6 +10,9 @@
  *    عند تعديل الكود لاحقًا: Deploy → Manage deployments → ✏️ → Version: New version → Deploy
  *    (الرابط يفضل كما هو).
  *
+ * متى تترفع الصورة؟  عند اختيار الصورة تُقرأ فقط (action "ocr") ولا يُحفظ شيء على Drive.
+ *   الصورة تترفع على Drive لما الحالة تتحفظ (action "upload")، باسم الحالة.
+ *
  * أسماء الملفات:   "كود الحالة - اسم الحالة - Front" و "... - Back"
  *   قبل اعتماد الحالة لا يوجد كود، فيُكتب "بدون كود"، ثم تُعاد التسمية تلقائيًا
  *   عند صدور الكود أو تعديل الاسم (من النظام عبر action "rename").
@@ -49,6 +52,7 @@ function doPost(e) {
     if (!secret || body.secret !== secret) return out_({ ok: false, error: 'unauthorized' });
     const folder = DriveApp.getFolderById(props.getProperty('FOLDER_ID'));
     if (body.action === 'upload') return out_(upload_(folder, body));
+    if (body.action === 'ocr') return out_(readOnly_(body));
     if (body.action === 'get') return out_(getImage_(folder, String(body.fileId || '')));
     if (body.action === 'rename') return out_(rename_(folder, body));
     if (body.action === 'ping') return out_({ ok: true });
@@ -107,9 +111,19 @@ function upload_(folder, b) {
   const file = dir.createFile(blob);
   let text = '';
   let ocrError = '';
-  try { text = ocr_(blob); } catch (err) { ocrError = String(err && err.message || err); }
+  if (!b.noOcr) { try { text = ocr_(blob); } catch (err) { ocrError = String(err && err.message || err); } }
   // (a replaced photo is trashed later, by "rename", once the case is saved)
   return { ok: true, fileId: file.getId(), text: text, ocrError: ocrError };
+}
+
+// read the card text without keeping anything on Drive (the temporary OCR doc is deleted)
+function readOnly_(b) {
+  const mime = /^image\/(jpeg|png|webp)$/.test(b.mime) ? b.mime : 'image/jpeg';
+  const bytes = Utilities.base64Decode(String(b.data || ''));
+  if (!bytes.length) return { ok: false, error: 'empty' };
+  if (bytes.length > 8 * 1024 * 1024) return { ok: false, error: 'too_large' };
+  try { return { ok: true, text: ocr_(Utilities.newBlob(bytes, mime, 'card')) }; }
+  catch (err) { return { ok: true, text: '', ocrError: String(err && err.message || err) }; }
 }
 
 function rename_(folder, b) {

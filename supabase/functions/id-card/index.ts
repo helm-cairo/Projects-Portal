@@ -151,6 +151,26 @@ Deno.serve(async (req) => {
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return json({ ok: false, error: "bad_json" }, 400); }
 
+  if (body.action === "read") {
+    // Read a card photo (AI if set up, plus Google OCR) WITHOUT saving it on Drive.
+    // The photo is uploaded later, when the case is saved ("upload" with noOcr).
+    if (!["admin", "approver", "researcher"].includes(String(role))) return json({ ok: false, error: "forbidden" }, 403);
+    const data = String(body.data ?? "");
+    if (!data || data.length > 11_000_000) return json({ ok: false, error: "bad_image" }, 400);
+    const mime = /^image\/(jpeg|png|webp)$/.test(String(body.mime)) ? String(body.mime) : "image/jpeg";
+    const ai = aiProvider();
+    const [out, aiRes] = await Promise.all([
+      callScript(scriptUrl, scriptSecret, { action: "ocr", mime, data }),
+      ai ? ai.run(data, mime).then((fields) => ({ fields }), (e) => ({ error: String(e?.message ?? e) })) : Promise.resolve(null),
+    ]);
+    if (out.ok && aiRes) {
+      out.ai = ai!.name;
+      if ("fields" in aiRes) out.fields = aiRes.fields;
+      else { out.aiError = "ai_failed"; console.error("AI extraction failed:", aiRes.error); }
+    }
+    return json(out, out.ok ? 200 : 502);
+  }
+
   if (body.action === "upload") {
     if (!["admin", "approver", "researcher"].includes(String(role))) return json({ ok: false, error: "forbidden" }, 403);
     const caseId = String(body.caseId ?? "").replace(/[^\w-]/g, "").slice(0, 60);
@@ -164,11 +184,12 @@ Deno.serve(async (req) => {
     if (!data || data.length > 11_000_000) return json({ ok: false, error: "bad_image" }, 400);
     const mime = /^image\/(jpeg|png|webp)$/.test(String(body.mime)) ? String(body.mime) : "image/jpeg";
     const side = body.side === "back" ? "back" : "front";
+    const noOcr = body.noOcr === true;
     const payload = {
-      action: "upload", caseId, side, mime, data,
+      action: "upload", caseId, side, mime, data, noOcr,
       code: cleanText(body.code, 30), name: cleanText(body.name, 80),
     };
-    const ai = aiProvider();
+    const ai = noOcr ? null : aiProvider();
     const [out, aiRes] = await Promise.all([
       callScript(scriptUrl, scriptSecret, payload),
       ai ? ai.run(data, mime).then((fields) => ({ fields }), (e) => ({ error: String(e?.message ?? e) })) : Promise.resolve(null),
