@@ -38,38 +38,10 @@ begin
 
   if has_nid then
     -- Egyptians: 14-digit national ID. Other nationalities: passport number (5-20 letters/digits).
-    if v_nid is not null and coalesce(nullif(new.data->>'nationality', ''), 'مصر') = 'مصر' and v_nid !~ '^[0-9]{14}
-    new.nid_last4 := right(v_nid, 4);
-  end if;
-
-  if has_nid or has_front or has_back then
-    insert into public.cases_private as p (case_id, national_id, id_front_file_id, id_back_file_id, updated_at)
-    values (new.id, v_nid, v_front, v_back, now())
-    on conflict (case_id) do update set
-      national_id      = case when has_nid   then excluded.national_id      else p.national_id end,
-      id_front_file_id = case when has_front then excluded.id_front_file_id else p.id_front_file_id end,
-      id_back_file_id  = case when has_back  then excluded.id_back_file_id  else p.id_back_file_id end,
-      updated_at       = now();
-  end if;
-  return new;
-end $$; then
+    if v_nid is not null and coalesce(nullif(new.data->>'nationality', ''), 'مصر') = 'مصر' and v_nid !~ '^[0-9]{14}$' then
       raise exception 'national id must be 14 digits' using errcode = '22023';
     end if;
-    if v_nid is not null and coalesce(nullif(new.data->>'nationality', ''), 'مصر') <> 'مصر' and v_nid !~ '^[A-Za-z0-9]{5,20}
-    new.nid_last4 := right(v_nid, 4);
-  end if;
-
-  if has_nid or has_front or has_back then
-    insert into public.cases_private as p (case_id, national_id, id_front_file_id, id_back_file_id, updated_at)
-    values (new.id, v_nid, v_front, v_back, now())
-    on conflict (case_id) do update set
-      national_id      = case when has_nid   then excluded.national_id      else p.national_id end,
-      id_front_file_id = case when has_front then excluded.id_front_file_id else p.id_front_file_id end,
-      id_back_file_id  = case when has_back  then excluded.id_back_file_id  else p.id_back_file_id end,
-      updated_at       = now();
-  end if;
-  return new;
-end $$; then
+    if v_nid is not null and coalesce(nullif(new.data->>'nationality', ''), 'مصر') <> 'مصر' and v_nid !~ '^[A-Za-z0-9]{5,20}$' then
       raise exception 'passport number must be 5-20 letters or digits' using errcode = '22023';
     end if;
     new.nid_last4 := right(v_nid, 4);
