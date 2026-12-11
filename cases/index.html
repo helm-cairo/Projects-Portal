@@ -775,6 +775,7 @@ const GROUPS = {monthly:'أنشطة شهرية', ramadan:'رمضان والعي�
 const DEFAULT_SETTINGS = {
   areas:['ترسا','السلام','الوراق','أخرى'],
   areaCodes:{'ترسا':'T','السلام':'S','الوراق':'W','أخرى':'O'},
+  owners:['هيام','أم زينب','عم عبود','أخرى'],
   activities:[
     {id:'monthly_cash',name:'الشهرية المالية',group:'monthly',money:true},
     {id:'food_bag',name:'شنطة إطعام شهرية',group:'monthly'},
@@ -806,7 +807,7 @@ const isEgy = c => !c || !c.nationality || c.nationality === 'مصر';
 const idLabel = c => isEgy(c) ? 'الرقم القومي' : 'رقم الباسبور';
 // area "أخرى": always offered (last), code O; ID photos are optional for it
 const AREA_OTHER = 'أخرى';
-const withAreaOther = st => { const areas = (st.areas || []).filter(a => a !== AREA_OTHER); return {...st, areas: [...areas, AREA_OTHER], areaCodes: {...(st.areaCodes || {}), [AREA_OTHER]: (st.areaCodes || {})[AREA_OTHER] || 'O'}}; };
+const withAreaOther = st => { const areas = (st.areas || []).filter(a => a !== AREA_OTHER); const owners = (st.owners || []).filter(a => a !== AREA_OTHER); return {...st, areas: [...areas, AREA_OTHER], areaCodes: {...(st.areaCodes || {}), [AREA_OTHER]: (st.areaCodes || {})[AREA_OTHER] || 'O'}, owners: [...owners, AREA_OTHER]}; };
 const ageFrom = d => { if(!d) return null; const b = new Date(d), n = new Date(); if(isNaN(b)) return null; let a = n.getFullYear() - b.getFullYear(); if(n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--; return a; };
 const nickOk = c => !!c.nickname && String(c.nickname).trim() !== UNK;
 const sickText = c => c.sick === true ? 'نعم' : c.sick === false ? 'لا' : c.sick === 'unknown' ? UNK : '';
@@ -879,7 +880,7 @@ function nextCode(c){
   return (areaCode(c.area) || 'H') + '-' + String(max + 1).padStart(3,'0');
 }
 const sortedCases = () => [...S.cases.values()].sort((a,b) => (a.seq||9999)-(b.seq||9999));
-const REQUIRED = [['idName','الاسم في البطاقة'],['nickname','الاسم المتعارف عليه (الكنية)'],['gender','النوع'],['nationalId','الرقم القومي'],['phone','رقم الهاتف'],['area','المنطقة'],['address','العنوان بالتفصيل'],['maritalStatus','الحالة الاجتماعية'],['job','عمل الحالة'],['sick','هل تعاني من مرض؟']];
+const REQUIRED = [['owner','الحالة تبع مين'],['idName','الاسم في البطاقة'],['nickname','الاسم المتعارف عليه (الكنية)'],['gender','النوع'],['nationalId','الرقم القومي'],['phone','رقم الهاتف'],['area','المنطقة'],['address','العنوان بالتفصيل'],['maritalStatus','الحالة الاجتماعية'],['job','عمل الحالة'],['sick','هل تعاني من مرض؟']];
 function missingOf(c){
   return REQUIRED.filter(([k]) => k==='sick' ? (c.sick!==true && c.sick!==false) : (!String(c[k]??'').trim() || String(c[k]).trim() === UNK)).map(([,l]) => l);
 }
@@ -1093,6 +1094,7 @@ async function openCase(id){
       ${c.statusAt ? '<p class="muted" style="margin:-4px 0 10px;font-size:.82rem">اعتمد الاستحقاق: <b data-who="'+esc(c.statusBy||'')+'">'+esc(nameOf(c.statusBy))+'</b> · '+esc(dateLabel(c.statusDate || c.statusAt))+'</p>'+(c.statusReason ? '<p class="reason"><b>سبب القرار:</b> '+esc(c.statusReason)+'</p>' : '') : (c.category==='pending' ? '<p class="muted" style="margin:-4px 0 10px;font-size:.82rem">في انتظار اعتماد الاستحقاق.</p>' : '')}
       ${miss.length ? '<p class="tag warn" style="display:inline-block;margin:0 0 10px">بيانات ناقصة: '+esc(miss.join('، '))+'</p>' : ''}
       <dl class="kv">
+        ${kvItem('الحالة تبع مين', esc(c.owner || ''))}
         ${kvItem('الاسم في البطاقة', esc(c.idName))}
         ${kvItem('الاسم المتعارف عليه (الكنية)', esc(c.nickname))}
         ${kvItem('النوع', esc(c.gender))}
@@ -1296,6 +1298,7 @@ function openForm(id){
         <div class="field span"><label>الاستحقاق</label><div>${catPill(id ? c.category : 'pending')} <span class="hint">${id ? 'يعتمده المعتمِد من قائمة الحالات أو من ملف الحالة.' : 'تُسجَّل الحالة الجديدة "تحت البحث" حتى يعتمد المعتمِد استحقاقها.'}</span></div></div>
         <p class="hint span" style="margin:0">الحقول المعلَّمة بـ <span class="req">*</span> إلزامية.</p>
         <div class="field"><label for="f_org">الحالة تبع <span class="req">*</span></label><select id="f_org"><option value="">— اختر —</option>${Object.entries(ORGS).map(([k,o]) => '<option value="'+k+'"'+(c.org===k?' selected':'')+'>'+o.label+'</option>').join('')}</select></div>
+        <div class="field"><label for="f_owner">الحالة تبع مين <span class="req">*</span></label><select id="f_owner"><option value="">— اختر —</option>${[...S.settings.owners, ...(c.owner && !S.settings.owners.includes(c.owner) ? [c.owner] : [])].map(o => '<option'+(c.owner===o?' selected':'')+'>'+esc(o)+'</option>').join('')}</select></div>
         <div class="field"><label for="f_codeRO">كود الحالة</label><input id="f_codeRO" type="text" dir="ltr" readonly tabindex="-1" class="auto" value="${esc(codeOf(c) || '')}" placeholder="يُنشأ عند الاعتماد"><span class="hint">يُنشأ تلقائيًا عندما يعتمد المعتمِد الحالة (تستحق أو مواسم).</span></div>
         <div class="field"><label for="f_idName">الاسم في البطاقة <span class="req">*</span></label><input id="f_idName" type="text" value="${esc(c.idName)}" required></div>
         <div class="field"><label for="f_nick">الاسم المتعارف عليه (الكنية) <span class="req">*</span></label><div class="inline" style="gap:6px;align-items:stretch;flex-wrap:nowrap"><input id="f_nick" type="text" value="${esc(c.nickname)}" placeholder="مثال: أم محمد" style="flex:1;min-width:0"><button class="btn sm" id="nickUnk" type="button" style="flex:none;white-space:nowrap" title="لو مش عارفين الكنية دلوقتي">لا أعلم</button></div></div>
@@ -1431,7 +1434,7 @@ function openForm(id){
     const codeV = ($('#f_code')?.value || '').trim();
     if(codeV && [...S.cases.values()].some(x => x.id !== id && codeOf(x).toLowerCase() === codeV.toLowerCase())){ err.textContent = 'كود الحالة "'+codeV+'" مستخدم لحالة أخرى.'; $('#f_code').focus(); return; }
     const idName = $('#f_idName').value.trim();
-    const reqMap = [['#f_org','الحالة تبع (حلم أو إشراقات)'],['#f_idName','الاسم في البطاقة'],['#f_nick','الاسم المتعارف عليه (الكنية)'],['#f_gender','النوع'],['#f_nid','الرقم القومي'],['#f_phone','رقم الهاتف'],['#f_area','المنطقة'],['#f_addr','العنوان بالتفصيل'],['#f_marital','الحالة الاجتماعية'],['#f_job','عمل الحالة'],['#f_sick','هل تعاني من مرض؟']];
+    const reqMap = [['#f_org','الحالة تبع (حلم أو إشراقات)'],['#f_owner','الحالة تبع مين'],['#f_idName','الاسم في البطاقة'],['#f_nick','الاسم المتعارف عليه (الكنية)'],['#f_gender','النوع'],['#f_nid','الرقم القومي'],['#f_phone','رقم الهاتف'],['#f_area','المنطقة'],['#f_addr','العنوان بالتفصيل'],['#f_marital','الحالة الاجتماعية'],['#f_job','عمل الحالة'],['#f_sick','هل تعاني من مرض؟']];
     $$('#caseForm .filled-err').forEach(x => x.classList.remove('filled-err'));
     const pm = passMode();
     if(pm){ reqMap.forEach(x => { if(x[0] === '#f_nid') x[1] = 'رقم الباسبور'; }); reqMap.push(['#f_birthP','تاريخ الميلاد']); if($('#f_nat').value === NAT_OTHER) reqMap.push(['#f_natOther','الجنسية']); }
@@ -1478,7 +1481,7 @@ function openForm(id){
       pension:num($('#f_pension').value)||null, pensionSource:$('#f_pSrc').value.trim(), caseIncome:num($('#f_cInc').value)||null, otherIncome:num($('#f_oInc').value)||null,
       incomeSource:$('#f_iSrc').value.trim(), housing:$('#f_house').value, rent:num($('#f_rent').value)||null,
       sponsors: spList, monthly: {...monthlySummary(spList, c.monthly), donorNote: $('#f_dNote').value.trim()},
-      code: $('#f_code') ? $('#f_code').value.trim() : (c.code||''), org:$('#f_org').value, researcher:$('#f_res').value.trim(), researcherId: c.researcherId || (c.researcher ? null : S.uid) || null, researchDate:$('#f_resD').value, notes:$('#f_notes').value.trim(), otherComments:c.otherComments||'',
+      code: $('#f_code') ? $('#f_code').value.trim() : (c.code||''), org:$('#f_org').value, owner:$('#f_owner').value, researcher:$('#f_res').value.trim(), researcherId: c.researcherId || (c.researcher ? null : S.uid) || null, researchDate:$('#f_resD').value, notes:$('#f_notes').value.trim(), otherComments:c.otherComments||'',
       updatedAt:nowISO, updatedBy:S.uid,
       ...scan.fields()
     };
@@ -1808,6 +1811,7 @@ function renderSettings(){
   const counts = {}; S.cases.forEach(c => { if(c.area) counts[c.area] = (counts[c.area]||0) + 1; });
   const used = {}; S.deliveries.forEach(d => used[d.activityId] = (used[d.activityId]||0) + 1);
   const ed = S.setEdit || {};
+  const ownerCounts = {}; S.cases.forEach(c => { if(c.owner) ownerCounts[c.owner] = (ownerCounts[c.owner]||0) + 1; });
   const sw = (id, on, label, dis) => '<label class="switch"><input type="checkbox" '+id+(on?' checked':'')+(dis?' disabled':'')+'><span class="track" aria-hidden="true"></span><span>'+label+'</span></label>';
   const areaRow = (a, i) => ed.area===i
     ? '<li class="srow editing"><input type="text" id="edArea" value="'+esc(a)+'" aria-label="اسم المنطقة"><input type="text" id="edAreaCode" class="abbr" dir="ltr" maxlength="4" value="'+esc(areaCode(a))+'" placeholder="اختصار" aria-label="اختصار المنطقة"><div class="sact"><button class="btn sm primary" data-saveArea="'+i+'" type="button">حفظ</button><button class="btn sm ghost" data-cancel type="button">إلغاء</button></div></li>'
@@ -1829,6 +1833,14 @@ function renderSettings(){
         <ul class="slist">${st.areas.map(areaRow).join('') || '<li class="srow"><span class="muted">لا توجد مناطق بعد.</span></li>'}</ul>
       </section>
       <section class="card scard">
+        <h3><span>الحالة تبع مين</span><span class="smeta num">${fmt((st.owners||[]).length)}</span></h3>
+        ${admin ? `<form class="sadd" id="ownerForm"><input type="text" id="newOwner" placeholder="اسم جديد، مثل: أم أحمد" aria-label="اسم جديد"><button class="btn primary" type="submit">+ إضافة</button></form>` : ''}
+        <ul class="slist">${(st.owners||[]).map((o, i) => { const n = ownerCounts[o]||0; return ed.owner===i
+          ? '<li class="srow editing"><input type="text" id="edOwner" value="'+esc(o)+'" aria-label="الاسم"><div class="sact"><button class="btn sm primary" data-saveowner="'+i+'" type="button">حفظ</button><button class="btn sm" data-cancel type="button">إلغاء</button></div></li>'
+          : '<li class="srow"><span class="sname">'+esc(o)+'</span><span class="smeta num">'+fmt(n)+' حالة</span>'+(admin && o !== AREA_OTHER ? '<div class="sact"><button class="ibtn" data-edowner="'+i+'" type="button" aria-label="تعديل '+esc(o)+'" title="تعديل">✎</button><button class="ibtn del" data-rmowner="'+i+'" type="button" aria-label="حذف '+esc(o)+'" title="حذف">🗑</button></div>' : '')+'</li>'; }).join('')}</ul>
+        <p class="muted shelp">الأسماء دي بتظهر في خانة «الحالة تبع مين» لما تسجّلي حالة، والخانة إجبارية. «أخرى» موجودة دايمًا في الآخر.</p>
+      </section>
+      <section class="card scard">
         <h3><span>الأنشطة</span><span class="smeta num">${fmt(st.activities.length)}</span></h3>
         ${admin ? `<form class="sadd sadd-act" id="actForm">
           <input type="text" id="newAct" placeholder="اسم النشاط، مثل: شنط المدارس" aria-label="اسم النشاط">
@@ -1848,6 +1860,10 @@ function renderSettings(){
     if(!ab){ toast('اكتب اختصار المنطقة، مثل E لإمبابة'); return $('#newAreaCode').focus(); }
     if(Object.entries(st.areaCodes||{}).some(([k,v]) => v.toUpperCase()===ab && st.areas.includes(k))) return toast('هذا الاختصار مستخدم لمنطقة أخرى');
     save({...st, areas:[...st.areas, n], areaCodes:{...(st.areaCodes||{}), [n]:ab}}, 'تمت إضافة "'+n+'" ('+ab+') وتظهر الآن في كل الأقسام'); });
+  $('#ownerForm').addEventListener('submit', e => { e.preventDefault(); const n = $('#newOwner').value.trim(); if(!n) return $('#newOwner').focus();
+    if((st.owners||[]).some(x => norm(x)===norm(n))) return toast('الاسم ده موجود بالفعل');
+    const list = (st.owners||[]).filter(x => x !== AREA_OTHER);
+    save({...st, owners:[...list, n, AREA_OTHER]}, 'تمت إضافة "'+n+'"'); });
   $('#actForm').addEventListener('submit', e => { e.preventDefault(); const n = $('#newAct').value.trim(); if(!n) return $('#newAct').focus();
     if(st.activities.some(x => norm(x.name)===norm(n))) return toast('هذا النشاط موجود بالفعل');
     save({...st, activities:[...st.activities, {id:'a'+uid(), name:n, group:$('#newActG').value, money:$('#newActM').checked, daily:$('#newActD').checked}]}, 'تمت إضافة "'+n+'" وتظهر الآن في كل الأقسام'); });
@@ -1860,6 +1876,20 @@ function renderSettings(){
     if('cancel' in d){ S.setEdit = null; renderSettings(); }
     else if(d.edarea != null){ S.setEdit = {area:+d.edarea}; renderSettings(); $('#edArea')?.focus(); }
     else if(d.edact){ S.setEdit = {act:d.edact}; renderSettings(); $('#edActName')?.focus(); }
+    else if(d.edowner != null){ S.setEdit = {owner:+d.edowner}; renderSettings(); $('#edOwner')?.focus(); }
+    else if(d.saveowner != null){
+      const list = st.owners || [], old = list[+d.saveowner], n = $('#edOwner').value.trim(); if(!n || n === old) { S.setEdit = null; return renderSettings(); }
+      if(list.some(x => x!==old && norm(x)===norm(n))) return toast('الاسم ده موجود بالفعل');
+      const affected = [...S.cases.values()].filter(c => c.owner===old);
+      if(affected.length && !(await confirmBox('تغيير الاسم؟', 'الاسم هيتغير من "'+old+'" إلى "'+n+'" في '+affected.length+' حالة مسجلة كمان.', 'تغيير'))) return;
+      if(await save({...st, owners: list.map(x => x===old ? n : x)}, 'تم تغيير الاسم')){
+        for(const c of affected){ try { await S.db.doc('cases/'+c.id).update({owner:n}); } catch(err){ toast('تعذّر تحديث بعض الحالات'); break; } }
+      }
+    }
+    else if(d.rmowner != null){
+      const o = (st.owners||[])[+d.rmowner], n = [...S.cases.values()].filter(c => c.owner===o).length;
+      if(await confirmBox('حذف "'+o+'"؟', n ? 'فيه '+n+' حالة تبعها، وهتفضل بياناتها زي ما هي، بس الاسم مش هيظهر في القايمة.' : 'الاسم هيتشال من القايمة.', 'حذف', true)) save({...st, owners: (st.owners||[]).filter(x => x!==o)}, 'تم الحذف');
+    }
     else if(d.savearea != null){
       const old = st.areas[+d.savearea], n = $('#edArea').value.trim(); if(!n) return;
       const ab = $('#edAreaCode').value.trim().toUpperCase();
@@ -2222,8 +2252,8 @@ async function save(filename, data){
   } catch(e){ toast('تعذّر تحميل الملف'); }
 }
 function exportCases(){
-  const head = ['كود الحالة','الجهة','الاستحقاق','اعتمده','تاريخ الاعتماد','الاسم في البطاقة','الكنية','النوع','الجنسية','الرقم القومي / الباسبور','رقم الهاتف','هاتف إضافي','المنطقة','العنوان','الحالة الاجتماعية','عمل الحالة','حالة مرضية','المرض','اسم الزوج/ة','حالته','عمله','عدد الأبناء','الأبناء','المعاش','نوع المعاش','دخل الحالة','دخل إضافي','مصدر الدخل','إجمالي الدخل','السكن','الإيجار','كفالة شهرية','مبلغ الكفالة','بداية الكفالة','المتبرع','هاتف المتبرع','الباحث','تاريخ البحث','سبب الرفض','ملاحظات','تعليقات أخرى'];
-  const rows = filteredCases().map(c => { const m = c.monthly||{}; return [codeOf(c), ORGS[c.org]?.label || '', CATS[c.category]?.label, c.statusBy ? nameOf(c.statusBy) : '', c.statusDate || '', c.idName, c.nickname, c.gender, c.nationality || 'مصر', nidShow(c) || '', c.phone, c.phone2, c.area, c.address, c.maritalStatus, c.job, sickText(c), c.illness, c.spouseName, SPOUSE_ST[c.spouseStatus]||'', c.spouseJob, (c.kids||[]).length, (c.kids||[]).map(k => [k.name,k.gender,k.age?k.age+' سنة':'',k.stage].filter(Boolean).join(' ')).join(' | '), c.pension, c.pensionSource, c.caseIncome, c.otherIncome, c.incomeSource, incomeOf(c).total, c.housing, c.rent, m.active?'نعم':'لا', m.active?m.amount:'', m.active?m.startDate:'', m.donorName, m.donorPhone, c.researcher, c.researchDate, c.category==='rejected' ? c.rejectReason : '', c.notes, c.otherComments]; });
+  const head = ['كود الحالة','الجهة','تبع مين','الاستحقاق','اعتمده','تاريخ الاعتماد','الاسم في البطاقة','الكنية','النوع','الجنسية','الرقم القومي / الباسبور','رقم الهاتف','هاتف إضافي','المنطقة','العنوان','الحالة الاجتماعية','عمل الحالة','حالة مرضية','المرض','اسم الزوج/ة','حالته','عمله','عدد الأبناء','الأبناء','المعاش','نوع المعاش','دخل الحالة','دخل إضافي','مصدر الدخل','إجمالي الدخل','السكن','الإيجار','كفالة شهرية','مبلغ الكفالة','بداية الكفالة','المتبرع','هاتف المتبرع','الباحث','تاريخ البحث','سبب الرفض','ملاحظات','تعليقات أخرى'];
+  const rows = filteredCases().map(c => { const m = c.monthly||{}; return [codeOf(c), ORGS[c.org]?.label || '', c.owner || '', CATS[c.category]?.label, c.statusBy ? nameOf(c.statusBy) : '', c.statusDate || '', c.idName, c.nickname, c.gender, c.nationality || 'مصر', nidShow(c) || '', c.phone, c.phone2, c.area, c.address, c.maritalStatus, c.job, sickText(c), c.illness, c.spouseName, SPOUSE_ST[c.spouseStatus]||'', c.spouseJob, (c.kids||[]).length, (c.kids||[]).map(k => [k.name,k.gender,k.age?k.age+' سنة':'',k.stage].filter(Boolean).join(' ')).join(' | '), c.pension, c.pensionSource, c.caseIncome, c.otherIncome, c.incomeSource, incomeOf(c).total, c.housing, c.rent, m.active?'نعم':'لا', m.active?m.amount:'', m.active?m.startDate:'', m.donorName, m.donorPhone, c.researcher, c.researchDate, c.category==='rejected' ? c.rejectReason : '', c.notes, c.otherComments]; });
   xlFile('حالات-فريق-حلم-'+todayISO(), 'الحالات', [head, ...rows]);
 }
 function distTable(){
@@ -2295,7 +2325,7 @@ async function boot(){
   chip.innerHTML = 'دورك: <b>' + esc(ROLE_LABEL[S.role]) + '</b>';
   S.minYM = addMonths(curYM(), -12);
   db.doc('settings/main').onSnapshot(s => {
-    if(s.exists){ const d = s.data(); S.settings = withAreaOther({areas: d.areas || DEFAULT_SETTINGS.areas, activities: d.activities || DEFAULT_SETTINGS.activities, areaCodes: d.areaCodes || (d.areas ? {} : DEFAULT_SETTINGS.areaCodes)}); S.settingsExists = true; }
+    if(s.exists){ const d = s.data(); S.settings = withAreaOther({areas: d.areas || DEFAULT_SETTINGS.areas, activities: d.activities || DEFAULT_SETTINGS.activities, areaCodes: d.areaCodes || (d.areas ? {} : DEFAULT_SETTINGS.areaCodes), owners: d.owners || DEFAULT_SETTINGS.owners}); S.settingsExists = true; }
     schedule();
   }, () => {});
   db.collection('cases').onSnapshot(snap => {
@@ -2552,7 +2582,7 @@ function pdfCase(id){
   const kids = (c.kids || []);
   const inner =
     '<div class="sec">البيانات الأساسية</div>' + kv([
-      ['كود الحالة', '<span class="ltr">' + esc(codeOf(c) || 'بدون كود بعد') + '</span>'], ['الحالة تبع', esc(ORGS[c.org]?.label || '')],
+      ['كود الحالة', '<span class="ltr">' + esc(codeOf(c) || 'بدون كود بعد') + '</span>'], ['الحالة تبع', esc(ORGS[c.org]?.label || '')], ['تبع مين', esc(c.owner || '')],
       ['الاسم في البطاقة', esc(c.idName)], ['الكنية', esc(c.nickname)], ['النوع', esc(c.gender)], ['الجنسية', esc(c.nationality || 'مصر')], [idLabel(c), '<span class="ltr">' + esc(nidShow(c)) + '</span>'],
       ['تاريخ الميلاد', nid.ok ? esc(dateLabel(nid.birth)) : ''], ['السن', nid.ok ? esc(fmt(nid.age) + ' سنة') : ''], ['محافظة الميلاد', nid.ok ? esc(nid.gov) : ''],
       ['رقم الهاتف', '<span class="ltr">' + esc([c.phone, c.phone2].filter(Boolean).join(' / ')) + '</span>'], ['المنطقة', esc(c.area)], ['العنوان', esc(c.address)],
