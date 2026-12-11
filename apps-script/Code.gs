@@ -74,7 +74,7 @@ function baseName_(code, name) {
   return (clean_(code, 30) || NO_CODE) + ' - ' + (clean_(name, 80) || 'بدون اسم');
 }
 function fileName_(code, name, side, ext) {
-  return baseName_(code, name) + ' - ' + (side === 'back' ? 'Back' : 'Front') + (ext ? '.' + ext : '');
+  return baseName_(code, name) + ' - ' + (side === 'back' ? 'Back' : side === 'passport' ? 'Passport' : 'Front') + (ext ? '.' + ext : '');
 }
 
 // ---------- one folder per case (found by the case id, whatever its name) ----------
@@ -100,7 +100,7 @@ function caseFolder_(folder, caseId, code, name, create) {
 
 function upload_(folder, b) {
   const caseId = String(b.caseId || '').replace(/[^\w-]/g, '').slice(0, 60) || 'case';
-  const side = b.side === 'back' ? 'back' : 'front';
+  const side = b.side === 'back' ? 'back' : b.side === 'passport' ? 'passport' : 'front';
   const mime = /^image\/(jpeg|png|webp)$/.test(b.mime) ? b.mime : 'image/jpeg';
   const bytes = Utilities.base64Decode(String(b.data || ''));
   if (!bytes.length) return { ok: false, error: 'empty' };
@@ -138,7 +138,7 @@ function rename_(folder, b) {
       const f = DriveApp.getFileById(id);
       if (!insideFolder_(f, folder)) return;
       const m = f.getName().match(/\.(jpe?g|png|webp)$/i);
-      f.setName(fileName_(b.code, b.name, x.side === 'back' ? 'back' : 'front', m ? m[1].toLowerCase() : 'jpg'));
+      f.setName(fileName_(b.code, b.name, x.side === 'back' ? 'back' : x.side === 'passport' ? 'passport' : 'front', m ? m[1].toLowerCase() : 'jpg'));
       renamed++;
     } catch (e) {}
   });

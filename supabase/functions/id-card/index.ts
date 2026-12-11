@@ -183,7 +183,7 @@ Deno.serve(async (req) => {
     const data = String(body.data ?? "");
     if (!data || data.length > 11_000_000) return json({ ok: false, error: "bad_image" }, 400);
     const mime = /^image\/(jpeg|png|webp)$/.test(String(body.mime)) ? String(body.mime) : "image/jpeg";
-    const side = body.side === "back" ? "back" : "front";
+    const side = body.side === "back" ? "back" : body.side === "passport" ? "passport" : "front";
     const noOcr = body.noOcr === true;
     const payload = {
       action: "upload", caseId, side, mime, data, noOcr,
@@ -212,8 +212,12 @@ Deno.serve(async (req) => {
     // File ids come from the database (as the caller), never from the browser.
     const { data: priv } = await asUser.from("cases_private")
       .select("id_front_file_id, id_back_file_id").eq("case_id", caseId).maybeSingle();
+    // non-Egyptian cases keep one passport photo (stored as the "front" photo)
+    const { data: caseRow } = await asUser.from("cases_cases").select("data").eq("id", caseId).maybeSingle();
+    const nat = String((caseRow?.data as Record<string, unknown> | undefined)?.nationality ?? "").trim();
+    const isPassport = !!nat && nat !== "مصر";
     const files: { id: string; side: string }[] = [];
-    if (priv?.id_front_file_id) files.push({ id: priv.id_front_file_id, side: "front" });
+    if (priv?.id_front_file_id) files.push({ id: priv.id_front_file_id, side: isPassport ? "passport" : "front" });
     if (priv?.id_back_file_id) files.push({ id: priv.id_back_file_id, side: "back" });
     // Photos that were replaced in the last save. Apps Script trashes them only if they
     // sit in THIS case's Drive folder and are not the case's current photos.
