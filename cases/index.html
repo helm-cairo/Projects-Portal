@@ -773,8 +773,8 @@ const ORGS = {helm:{label:'فريق حلم', abbr:'حلم'}, ishraqat:{label:'د
 const orgBadge = c => c && ORGS[c.org] ? '<span class="orgb org-'+c.org+'" title="'+ORGS[c.org].label+'">'+ORGS[c.org].abbr+'</span>' : '<span class="muted">—</span>';
 const GROUPS = {monthly:'أنشطة شهرية', ramadan:'رمضان والعيدين', summer:'الصيف', winter:'الشتاء', other:'أنشطة أخرى'};
 const DEFAULT_SETTINGS = {
-  areas:['ترسا','السلام','الوراق'],
-  areaCodes:{'ترسا':'T','السلام':'S','الوراق':'W'},
+  areas:['ترسا','السلام','الوراق','أخرى'],
+  areaCodes:{'ترسا':'T','السلام':'S','الوراق':'W','أخرى':'O'},
   activities:[
     {id:'monthly_cash',name:'الشهرية المالية',group:'monthly',money:true},
     {id:'food_bag',name:'شنطة إطعام شهرية',group:'monthly'},
@@ -799,6 +799,15 @@ const DEFAULT_SETTINGS = {
 const MARITAL = ['متزوج/ة','أرمل/ة','مطلق/ة','منفصل/ة (مهجورة)','لم يسبق له/ا الزواج','لا أعلم'];
 // "لا أعلم": the form accepts it, but the case still shows under "بيانات ناقصة" so it can be completed later
 const UNK = 'لا أعلم';
+// nationality: Egyptians attach the ID card (front + back); everyone else attaches one passport photo
+const NATS = ['مصر','سوريا','السودان','فلسطين','الأردن','الإمارات','البحرين','تونس','الجزائر','جيبوتي','السعودية','الصومال','العراق','عُمان','قطر','جزر القمر','الكويت','لبنان','ليبيا','المغرب','موريتانيا','اليمن'];
+const NAT_OTHER = 'جنسية أخرى';
+const isEgy = c => !c || !c.nationality || c.nationality === 'مصر';
+const idLabel = c => isEgy(c) ? 'الرقم القومي' : 'رقم الباسبور';
+// area "أخرى": always offered (last), code O; ID photos are optional for it
+const AREA_OTHER = 'أخرى';
+const withAreaOther = st => { const areas = (st.areas || []).filter(a => a !== AREA_OTHER); return {...st, areas: [...areas, AREA_OTHER], areaCodes: {...(st.areaCodes || {}), [AREA_OTHER]: (st.areaCodes || {})[AREA_OTHER] || 'O'}}; };
+const ageFrom = d => { if(!d) return null; const b = new Date(d), n = new Date(); if(isNaN(b)) return null; let a = n.getFullYear() - b.getFullYear(); if(n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--; return a; };
 const nickOk = c => !!c.nickname && String(c.nickname).trim() !== UNK;
 const sickText = c => c.sick === true ? 'نعم' : c.sick === false ? 'لا' : c.sick === 'unknown' ? UNK : '';
 const SPOUSE_ST = {alive:'على قيد الحياة',deceased:'متوفى',divorced:'مطلق / منفصل',absent:'غائب / مسافر',none:'لا يوجد'};
@@ -1087,9 +1096,11 @@ async function openCase(id){
         ${kvItem('الاسم في البطاقة', esc(c.idName))}
         ${kvItem('الاسم المتعارف عليه (الكنية)', esc(c.nickname))}
         ${kvItem('النوع', esc(c.gender))}
-        ${kvItem('الرقم القومي', nidShow(c) ? '<span class="idbox num" dir="ltr">'+esc(nidShow(c))+'</span>' : '')}
-        ${nid.ok ? kvItem('تاريخ الميلاد', esc(dateLabel(nid.birth))) + kvItem('السن', esc(fmt(nid.age)+' سنة')) + kvItem('محافظة الميلاد', esc(nid.gov)) : ''}
-        ${nid.ok && c.gender && c.gender !== nid.gender ? kvItem('تنبيه', '<span class="tag warn">النوع لا يطابق الرقم القومي ('+esc(nid.gender)+')</span>') : ''}
+        ${kvItem('الجنسية', esc(c.nationality || 'مصر'))}
+        ${kvItem(idLabel(c), nidShow(c) ? '<span class="idbox num" dir="ltr">'+esc(nidShow(c))+'</span>' : '')}
+        ${!isEgy(c) && c.birthDate ? kvItem('تاريخ الميلاد', esc(dateLabel(c.birthDate))) + (ageFrom(c.birthDate) != null ? kvItem('السن', esc(fmt(ageFrom(c.birthDate))+' سنة')) : '') : ''}
+        ${isEgy(c) && nid.ok ? kvItem('تاريخ الميلاد', esc(dateLabel(nid.birth))) + kvItem('السن', esc(fmt(nid.age)+' سنة')) + kvItem('محافظة الميلاد', esc(nid.gov)) : ''}
+        ${isEgy(c) && nid.ok && c.gender && c.gender !== nid.gender ? kvItem('تنبيه', '<span class="tag warn">النوع لا يطابق الرقم القومي ('+esc(nid.gender)+')</span>') : ''}
         ${kvItem('رقم الهاتف', esc([c.phone,c.phone2].filter(Boolean).join(' / ')), 'num')}
         ${kvItem('المنطقة', esc(c.area))}
         ${kvItem('العنوان', esc(c.address))}
@@ -1289,10 +1300,13 @@ function openForm(id){
         <div class="field"><label for="f_idName">الاسم في البطاقة <span class="req">*</span></label><input id="f_idName" type="text" value="${esc(c.idName)}" required></div>
         <div class="field"><label for="f_nick">الاسم المتعارف عليه (الكنية) <span class="req">*</span></label><div class="inline" style="gap:6px;align-items:stretch;flex-wrap:nowrap"><input id="f_nick" type="text" value="${esc(c.nickname)}" placeholder="مثال: أم محمد" style="flex:1;min-width:0"><button class="btn sm" id="nickUnk" type="button" style="flex:none;white-space:nowrap" title="لو مش عارفين الكنية دلوقتي">لا أعلم</button></div></div>
         <div class="field"><label for="f_gender">النوع <span class="req">*</span></label><select id="f_gender">${sel(GENDERS, c.gender)}</select></div>
-        <div class="field"><label for="f_nid">الرقم القومي <span class="req">*</span></label><input id="f_nid" type="text" inputmode="numeric" maxlength="20" value="${esc(c.nationalId)}" class="idbox"><span class="hint" id="nidInfo"></span></div>
-        <div class="field"><label for="f_birth">تاريخ الميلاد</label><input id="f_birth" type="text" readonly tabindex="-1" class="auto" placeholder="من الرقم القومي"></div>
+        <div class="field"><label for="f_nat">الجنسية <span class="req">*</span></label><select id="f_nat">${(() => { const v = c.nationality || 'مصر', other = !NATS.includes(v); return NATS.map(n => '<option'+(n===v?' selected':'')+'>'+esc(n)+'</option>').join('') + '<option'+(other?' selected':'')+'>'+NAT_OTHER+'</option>'; })()}</select></div>
+        <div class="field" id="natOtherF" ${c.nationality && !NATS.includes(c.nationality) ? '' : 'hidden'}><label for="f_natOther">اكتب الجنسية <span class="req">*</span></label><input id="f_natOther" type="text" value="${esc(c.nationality && !NATS.includes(c.nationality) ? c.nationality : '')}" placeholder="مثال: إثيوبيا"></div>
+        <div class="field"><label for="f_nid" id="nidLbl">الرقم القومي <span class="req">*</span></label><input id="f_nid" type="text" inputmode="numeric" maxlength="20" value="${esc(c.nationalId)}" class="idbox"><span class="hint" id="nidInfo"></span></div>
+        <div class="field" data-egy><label for="f_birth">تاريخ الميلاد</label><input id="f_birth" type="text" readonly tabindex="-1" class="auto" placeholder="من الرقم القومي"></div>
+        <div class="field" data-pass hidden><label for="f_birthP">تاريخ الميلاد <span class="req">*</span></label><input id="f_birthP" type="date" value="${esc(!isEgy(c) ? (c.birthDate || '') : '')}"></div>
         <div class="field"><label for="f_age">السن</label><input id="f_age" type="text" readonly tabindex="-1" class="auto" placeholder="من الرقم القومي"></div>
-        <div class="field"><label for="f_gov">محافظة الميلاد</label><input id="f_gov" type="text" readonly tabindex="-1" class="auto" placeholder="من الرقم القومي"></div>
+        <div class="field" data-egy><label for="f_gov">محافظة الميلاد</label><input id="f_gov" type="text" readonly tabindex="-1" class="auto" placeholder="من الرقم القومي"></div>
         <div class="field"><label for="f_phone">رقم الهاتف <span class="req">*</span></label><input id="f_phone" type="tel" value="${esc(c.phone)}"></div>
         <div class="field"><label for="f_phone2">رقم هاتف إضافي</label><input id="f_phone2" type="tel" value="${esc(c.phone2)}"></div>
         <div class="field"><label for="f_area">المنطقة <span class="req">*</span></label><select id="f_area">${sel(areas, c.area)}</select></div>
@@ -1346,7 +1360,20 @@ function openForm(id){
   sheet(id ? 'تعديل: '+esc(c.idName||'') : 'حالة جديدة', body, foot);
 
   const formDocId = id || ('c' + uid());
+  // passport mode = any nationality other than Egypt: free passport number, manual birth date, one photo
+  const passMode = () => $('#f_nat').value !== 'مصر';
+  const natValue = () => $('#f_nat').value === NAT_OTHER ? $('#f_natOther').value.trim() : $('#f_nat').value;
+  const passNo = () => toLatin($('#f_nid').value).replace(/\s+/g, '').toUpperCase();
   const nidInfo = () => {
+    if(passMode()){
+      const v = passNo(), el = $('#nidInfo'); el.classList.remove('nid-dup'); $('#f_nid').classList.remove('filled-err');
+      if(!v){ el.textContent = 'رقم الباسبور كما هو مكتوب (حروف وأرقام)'; el.style.color = ''; return {empty:true, passport:true}; }
+      if(!/^[A-Z0-9]{5,20}$/.test(v)){ el.textContent = 'رقم الباسبور لازم يكون من 5 إلى 20 حرف أو رقم (إنجليزي).'; el.style.color = 'var(--rej)'; return {error: el.textContent, passport:true}; }
+      const dup = [...S.cases.values()].find(x => x.nationalId === v && x.id !== id) || (S.nidOthers && [...S.nidOthers].some(([k, x]) => x === v && k !== id) ? {idName:''} : null) || (S.nidTaken === v ? {idName:''} : null);
+      if(dup){ el.textContent = '⚠ رقم الباسبور ده متسجل بالفعل' + (dup.idName ? ' باسم "'+dup.idName+'"' : ' لحالة سجّلها عضو آخر') + '.'; el.style.color = 'var(--rej)'; return {error:'dup', dup, passport:true}; }
+      if(S.nidChecked !== v && typeof sb !== 'undefined' && sb && sb.rpc){ S.nidChecked = v; sb.rpc('cases_nid_taken', {p_nid: v, p_id: id || ''}).then(({data}) => { if(data === true){ S.nidTaken = v; if($('#f_nid') && passNo() === v) nidInfo(); } }); }
+      el.textContent = ''; el.style.color = ''; return {ok:true, value:v, passport:true};
+    }
     const r = parseNID($('#f_nid').value), el = $('#nidInfo');
     if(r.empty){ el.textContent = '14 رقمًا — سيتم التحقق من عدم تكراره'; el.style.color=''; return r; }
     if(r.error){ el.textContent = r.error; el.style.color='var(--rej)'; return r; }
@@ -1359,6 +1386,7 @@ function openForm(id){
     el.textContent = 'رقم صحيح: '+r.gender+' · '+r.gov; el.style.color='var(--ok)'; return r;
   };
   const nidDerived = () => {
+    if(passMode()){ const a = ageFrom($('#f_birthP').value); $('#f_age').value = a != null && a >= 0 ? fmt(a) + ' سنة' : ''; const m = $('#genderErr'); if(m) m.textContent = ''; $('#f_gender').classList.remove('filled-err'); return {}; }
     const r = parseNID($('#f_nid').value);
     $('#f_birth').value = r.ok ? dateLabel(r.birth) : ''; $('#f_age').value = r.ok ? fmt(r.age) + ' سنة' : ''; $('#f_gov').value = r.ok ? r.gov : '';
     const g = $('#f_gender'), bad = r.ok && g.value && g.value !== r.gender;
@@ -1367,9 +1395,21 @@ function openForm(id){
     g.classList.toggle('filled-err', !!bad);
     return r;
   };
-  nidInfo(); nidDerived();
-  const scan = wireIdScan(c, formDocId, nidInfo);
-  $('#f_nid').addEventListener('input', () => { const r = nidInfo(); if(r && r.ok && !$('#f_gender').value) $('#f_gender').value = r.gender==='ذكر' ? 'ذكر' : 'أنثى'; nidDerived(); });
+  const applyNat = () => {
+    const p = passMode();
+    $('#natOtherF').hidden = $('#f_nat').value !== NAT_OTHER;
+    $('#nidLbl').innerHTML = (p ? 'رقم الباسبور' : 'الرقم القومي') + ' <span class="req">*</span>';
+    $('#f_nid').inputMode = p ? 'text' : 'numeric'; $('#f_nid').dir = 'ltr';
+    $$('[data-egy]').forEach(el => el.hidden = p); $$('[data-pass]').forEach(el => el.hidden = !p);
+    $('#f_age').placeholder = p ? 'من تاريخ الميلاد' : 'من الرقم القومي';
+    if(typeof scan !== 'undefined' && scan) scan.setPassport(p);
+    S.nidChecked = null; nidInfo(); nidDerived();
+  };
+  const scan = wireIdScan(c, formDocId, () => nidInfo());
+  applyNat();
+  $('#f_nat').addEventListener('change', applyNat);
+  $('#f_birthP').addEventListener('input', nidDerived);
+  $('#f_nid').addEventListener('input', () => { const r = nidInfo(); if(passMode()) return; if(r && r.ok && !$('#f_gender').value) $('#f_gender').value = r.gender==='ذكر' ? 'ذكر' : 'أنثى'; nidDerived(); });
   $('#f_gender').addEventListener('change', nidDerived);
   $('#spAdd').addEventListener('click', () => $('#spList').insertAdjacentHTML('beforeend', spRowCase(null)));
   $('#spList').addEventListener('click', e => { const b = e.target.closest('[data-sprm]'); if(b) b.closest('.sprow').remove(); });
@@ -1393,6 +1433,8 @@ function openForm(id){
     const idName = $('#f_idName').value.trim();
     const reqMap = [['#f_org','الحالة تبع (حلم أو إشراقات)'],['#f_idName','الاسم في البطاقة'],['#f_nick','الاسم المتعارف عليه (الكنية)'],['#f_gender','النوع'],['#f_nid','الرقم القومي'],['#f_phone','رقم الهاتف'],['#f_area','المنطقة'],['#f_addr','العنوان بالتفصيل'],['#f_marital','الحالة الاجتماعية'],['#f_job','عمل الحالة'],['#f_sick','هل تعاني من مرض؟']];
     $$('#caseForm .filled-err').forEach(x => x.classList.remove('filled-err'));
+    const pm = passMode();
+    if(pm){ reqMap.forEach(x => { if(x[0] === '#f_nid') x[1] = 'رقم الباسبور'; }); reqMap.push(['#f_birthP','تاريخ الميلاد']); if($('#f_nat').value === NAT_OTHER) reqMap.push(['#f_natOther','الجنسية']); }
     const missing = reqMap.filter(([sel]) => !String($(sel).value||'').trim());
     if(missing.length){
       missing.forEach(([sel]) => { $(sel).style.borderColor = 'var(--rej)'; $(sel).addEventListener('input', () => $(sel).style.borderColor = '', {once:true}); $(sel).addEventListener('change', () => $(sel).style.borderColor = '', {once:true}); });
@@ -1409,7 +1451,10 @@ function openForm(id){
       if(sp.to && sp.from && sp.to < sp.from){ err.textContent = '«إلى شهر» لازم يكون بعد «من شهر» في الكفالة.'; return; }
     }
     spList.forEach(sp => delete sp._v);
-    if(r.ok && $('#f_gender').value && $('#f_gender').value !== r.gender){ err.textContent = 'النوع المختار ('+$('#f_gender').value+') لا يطابق الرقم القومي الذي يخص '+r.gender+'. يُرجى مراجعة النوع أو الرقم.'; $('#f_gender').focus(); return; }
+    // ID photos: required, except for the admin account or the area "أخرى"
+    const photoFree = S.role === 'admin' || $('#f_area').value === AREA_OTHER;
+    if(!photoFree){ const miss = scan.missingPhotos(pm); if(miss.length){ err.textContent = 'لازم ترفعي ' + miss.join(' و') + ' قبل الحفظ.'; $('#idCard').scrollIntoView({behavior:'smooth', block:'start'}); return; } }
+    if(!pm && r.ok && $('#f_gender').value && $('#f_gender').value !== r.gender){ err.textContent = 'النوع المختار ('+$('#f_gender').value+') لا يطابق الرقم القومي الذي يخص '+r.gender+'. يُرجى مراجعة النوع أو الرقم.'; $('#f_gender').focus(); return; }
     const cat = id ? (c.category || 'pending') : 'pending';
     const sick = $('#f_sick').value;
     const kids = $$('[data-kid]').map(row => {
@@ -1425,7 +1470,7 @@ function openForm(id){
     const nowISO = new Date().toISOString();
     const data = {
       ...c,
-      idName, nickname:$('#f_nick').value.trim(), gender:$('#f_gender').value, nationalId: r.ok ? r.value : '', birthDate: r.ok ? r.birth : '', birthGov: r.ok ? r.gov : '',
+      idName, nickname:$('#f_nick').value.trim(), gender:$('#f_gender').value, nationality: natValue(), nationalId: r.ok ? r.value : '', birthDate: pm ? $('#f_birthP').value : (r.ok ? r.birth : ''), birthGov: pm ? '' : (r.ok ? r.gov : ''),
       phone:toLatin($('#f_phone').value.trim()), phone2:toLatin($('#f_phone2').value.trim()), area:$('#f_area').value, address:$('#f_addr').value.trim(),
       maritalStatus:$('#f_marital').value, job:$('#f_job').value.trim(), sick: sick==='yes' ? true : sick==='no' ? false : sick==='unknown' ? 'unknown' : null, illness:$('#f_ill').value.trim(),
       spouseName:$('#f_spName').value.trim(), spouseStatus: /متزوج/.test($('#f_marital').value) ? 'alive' : (c.spouseStatus === 'alive' ? '' : (c.spouseStatus || '')), spouseJob:$('#f_spJob').value.trim(),
@@ -1857,8 +1902,8 @@ function idScanCard(c){
       <span class="cap">${fid ? '✓ ' + label + ' محفوظة — اضغط للاستبدال' : '+ ' + label}</span>
       <input id="f_id_${side}" type="file" accept="image/*" hidden></label>`;
   return `<div class="card" id="idCard">
-    <h3>صورة البطاقة الشخصية</h3>
-    <p class="muted" style="margin:0;font-size:.88rem">صوّر وجه البطاقة وظهرها أو ارفع صورتيهما، وستُقرأ البيانات تلقائيًا وتُكتب في الخانات الفارغة فور اختيار الصورة، مع حفظ نسخة منها على Google Drive. راجع البيانات قبل الحفظ.</p>
+    <h3 id="idCardH">صورة البطاقة الشخصية</h3>
+    <p class="muted" id="idCardP" style="margin:0;font-size:.88rem">صوّري وش البطاقة وضهرها أو ارفعي صورتيهم. البيانات بتتقري وتتكتب في الخانات الفاضية، والصور بتترفع على Google Drive لما تدوسي «حفظ». راجعي البيانات قبل الحفظ.</p>
     <div class="idgrid">${slot('front', 'وجه البطاقة', c.idFrontFileId)}${slot('back', 'ظهر البطاقة', c.idBackFileId)}</div>
     <div class="inline"><button class="btn" id="scanBtn" type="button" hidden>إعادة المحاولة</button></div>
     <div id="scanStatus" role="status"></div>
@@ -2014,7 +2059,8 @@ function wireIdScan(c, docId, nidInfo){
   const state = {pending:{front:null, back:null}, toSave:{front:null, back:null}, ids:{front:c.idFrontFileId || null, back:c.idBackFileId || null}, expiry:c.idExpiry || '', scannedAt:c.idScannedAt || '', changed:false, texts:{}, found:{}, filled:[], notes:[], ai:'', busy:false, failed:[]};
   const btn = $('#scanBtn'), status = $('#scanStatus');
   btn.hidden = true;
-  const label = side => side === 'front' ? 'وجه البطاقة' : 'ظهر البطاقة';
+  let passport = false;
+  const label = side => passport ? 'صورة الباسبور' : side === 'front' ? 'وجه البطاقة' : 'ظهر البطاقة';
   const setField = (sel, val) => {
     const el = $(sel); if(!el || !val) return false;
     if(el.tagName === 'SELECT' && ![...el.options].some(o => o.value === val || o.text === val)) return false;
@@ -2052,6 +2098,15 @@ function wireIdScan(c, docId, nidInfo){
     const file = state.pending[side]; if(!file) return;
     const slot = $('#slot_' + side);
     try {
+      if(passport){
+        // passports are not read automatically: keep the photo, it is uploaded on save
+        const data = await imageToJpegBase64(file);
+        if(state.pending[side] === file) state.pending[side] = null;
+        state.toSave[side] = data; state.changed = true; state.texts[side] = null;
+        state.failed = state.failed.filter(s => s !== side);
+        slot.classList.add('saved'); slot.querySelector('.cap').textContent = '✓ ' + label(side) + ' — هتتحفظ مع الحالة';
+        return;
+      }
       render('جارٍ قراءة ' + label(side) + ' تلقائيًا… قد يستغرق ذلك ثوانٍ قليلة.');
       const data = await imageToJpegBase64(file);
       // read only: the photo goes to Google Drive when the case is saved (with the case name)
@@ -2113,13 +2168,26 @@ function wireIdScan(c, docId, nidInfo){
   });
   btn.addEventListener('click', () => { state.failed.forEach(s => { if(state.pending[s] && !queue.includes(s)) queue.push(s); }); runQueue(); });
   return {
-    fields: () => ({idFrontFileId: state.ids.front, idBackFileId: state.ids.back, idScannedAt: state.scannedAt || null, idExpiry: state.expiry || ''}),
+    fields: () => ({idFrontFileId: state.ids.front, idBackFileId: passport ? null : state.ids.back, idScannedAt: state.scannedAt || null, idExpiry: passport ? '' : (state.expiry || '')}),
+    // switch between ID card (front + back) and passport (one photo)
+    setPassport(p){
+      if(passport === !!p) return; passport = !!p;
+      $('#idCardH').textContent = p ? 'صورة الباسبور' : 'صورة البطاقة الشخصية';
+      $('#idCardP').textContent = p ? 'ارفعي صورة واضحة لصفحة البيانات في الباسبور. الصورة بتترفع على Google Drive لما تدوسي «حفظ».' : 'صوّري وش البطاقة وضهرها أو ارفعي صورتيهم. البيانات بتتقري وتتكتب في الخانات الفاضية، والصور بتترفع على Google Drive لما تدوسي «حفظ». راجعي البيانات قبل الحفظ.';
+      $('#slot_back').hidden = p;
+      if(p){ state.toSave.back = null; }
+      const f = $('#slot_front'), has = state.ids.front || state.toSave.front;
+      f.querySelector('.cap').textContent = has ? '✓ ' + label('front') + (state.toSave.front ? ' — هتتحفظ مع الحالة' : ' محفوظة — اضغطي للاستبدال') : '+ ' + label('front');
+      status.innerHTML = '';
+    },
+    // photos still missing (ID card: front + back; passport: one)
+    missingPhotos(p){ const need = p ? ['front'] : ['front','back']; return need.filter(s => !(state.ids[s] || state.toSave[s])).map(label); },
     // called by "حفظ": upload the photos that were read but not stored yet, named "code - name - Front/Back"
     toUpload: () => ['front','back'].filter(s => state.toSave[s]).length,
     async uploadPending(code, name){
       for(const side of ['front','back']){
         const data = state.toSave[side]; if(!data) continue;
-        const res = await callIdFn({action:'upload', caseId:docId, side, mime:'image/jpeg', data, code: code || '', name: name || '', noOcr: true});
+        const res = await callIdFn({action:'upload', caseId:docId, side: passport ? 'passport' : side, mime:'image/jpeg', data, code: code || '', name: name || '', noOcr: true});
         state.ids[side] = res.fileId; state.toSave[side] = null;
         const slot = $('#slot_' + side); if(slot) slot.querySelector('.cap').textContent = '✓ ' + label(side) + ' محفوظة';
       }
@@ -2154,8 +2222,8 @@ async function save(filename, data){
   } catch(e){ toast('تعذّر تحميل الملف'); }
 }
 function exportCases(){
-  const head = ['كود الحالة','الجهة','الاستحقاق','اعتمده','تاريخ الاعتماد','الاسم في البطاقة','الكنية','النوع','الرقم القومي','رقم الهاتف','هاتف إضافي','المنطقة','العنوان','الحالة الاجتماعية','عمل الحالة','حالة مرضية','المرض','اسم الزوج/ة','حالته','عمله','عدد الأبناء','الأبناء','المعاش','نوع المعاش','دخل الحالة','دخل إضافي','مصدر الدخل','إجمالي الدخل','السكن','الإيجار','كفالة شهرية','مبلغ الكفالة','بداية الكفالة','المتبرع','هاتف المتبرع','الباحث','تاريخ البحث','سبب الرفض','ملاحظات','تعليقات أخرى'];
-  const rows = filteredCases().map(c => { const m = c.monthly||{}; return [codeOf(c), ORGS[c.org]?.label || '', CATS[c.category]?.label, c.statusBy ? nameOf(c.statusBy) : '', c.statusDate || '', c.idName, c.nickname, c.gender, nidShow(c) || '', c.phone, c.phone2, c.area, c.address, c.maritalStatus, c.job, sickText(c), c.illness, c.spouseName, SPOUSE_ST[c.spouseStatus]||'', c.spouseJob, (c.kids||[]).length, (c.kids||[]).map(k => [k.name,k.gender,k.age?k.age+' سنة':'',k.stage].filter(Boolean).join(' ')).join(' | '), c.pension, c.pensionSource, c.caseIncome, c.otherIncome, c.incomeSource, incomeOf(c).total, c.housing, c.rent, m.active?'نعم':'لا', m.active?m.amount:'', m.active?m.startDate:'', m.donorName, m.donorPhone, c.researcher, c.researchDate, c.category==='rejected' ? c.rejectReason : '', c.notes, c.otherComments]; });
+  const head = ['كود الحالة','الجهة','الاستحقاق','اعتمده','تاريخ الاعتماد','الاسم في البطاقة','الكنية','النوع','الجنسية','الرقم القومي / الباسبور','رقم الهاتف','هاتف إضافي','المنطقة','العنوان','الحالة الاجتماعية','عمل الحالة','حالة مرضية','المرض','اسم الزوج/ة','حالته','عمله','عدد الأبناء','الأبناء','المعاش','نوع المعاش','دخل الحالة','دخل إضافي','مصدر الدخل','إجمالي الدخل','السكن','الإيجار','كفالة شهرية','مبلغ الكفالة','بداية الكفالة','المتبرع','هاتف المتبرع','الباحث','تاريخ البحث','سبب الرفض','ملاحظات','تعليقات أخرى'];
+  const rows = filteredCases().map(c => { const m = c.monthly||{}; return [codeOf(c), ORGS[c.org]?.label || '', CATS[c.category]?.label, c.statusBy ? nameOf(c.statusBy) : '', c.statusDate || '', c.idName, c.nickname, c.gender, c.nationality || 'مصر', nidShow(c) || '', c.phone, c.phone2, c.area, c.address, c.maritalStatus, c.job, sickText(c), c.illness, c.spouseName, SPOUSE_ST[c.spouseStatus]||'', c.spouseJob, (c.kids||[]).length, (c.kids||[]).map(k => [k.name,k.gender,k.age?k.age+' سنة':'',k.stage].filter(Boolean).join(' ')).join(' | '), c.pension, c.pensionSource, c.caseIncome, c.otherIncome, c.incomeSource, incomeOf(c).total, c.housing, c.rent, m.active?'نعم':'لا', m.active?m.amount:'', m.active?m.startDate:'', m.donorName, m.donorPhone, c.researcher, c.researchDate, c.category==='rejected' ? c.rejectReason : '', c.notes, c.otherComments]; });
   xlFile('حالات-فريق-حلم-'+todayISO(), 'الحالات', [head, ...rows]);
 }
 function distTable(){
@@ -2227,7 +2295,7 @@ async function boot(){
   chip.innerHTML = 'دورك: <b>' + esc(ROLE_LABEL[S.role]) + '</b>';
   S.minYM = addMonths(curYM(), -12);
   db.doc('settings/main').onSnapshot(s => {
-    if(s.exists){ const d = s.data(); S.settings = {areas: d.areas || DEFAULT_SETTINGS.areas, activities: d.activities || DEFAULT_SETTINGS.activities, areaCodes: d.areaCodes || (d.areas ? {} : DEFAULT_SETTINGS.areaCodes)}; S.settingsExists = true; }
+    if(s.exists){ const d = s.data(); S.settings = withAreaOther({areas: d.areas || DEFAULT_SETTINGS.areas, activities: d.activities || DEFAULT_SETTINGS.activities, areaCodes: d.areaCodes || (d.areas ? {} : DEFAULT_SETTINGS.areaCodes)}); S.settingsExists = true; }
     schedule();
   }, () => {});
   db.collection('cases').onSnapshot(snap => {
@@ -2485,7 +2553,7 @@ function pdfCase(id){
   const inner =
     '<div class="sec">البيانات الأساسية</div>' + kv([
       ['كود الحالة', '<span class="ltr">' + esc(codeOf(c) || 'بدون كود بعد') + '</span>'], ['الحالة تبع', esc(ORGS[c.org]?.label || '')],
-      ['الاسم في البطاقة', esc(c.idName)], ['الكنية', esc(c.nickname)], ['النوع', esc(c.gender)], ['الرقم القومي', '<span class="ltr">' + esc(nidShow(c)) + '</span>'],
+      ['الاسم في البطاقة', esc(c.idName)], ['الكنية', esc(c.nickname)], ['النوع', esc(c.gender)], ['الجنسية', esc(c.nationality || 'مصر')], [idLabel(c), '<span class="ltr">' + esc(nidShow(c)) + '</span>'],
       ['تاريخ الميلاد', nid.ok ? esc(dateLabel(nid.birth)) : ''], ['السن', nid.ok ? esc(fmt(nid.age) + ' سنة') : ''], ['محافظة الميلاد', nid.ok ? esc(nid.gov) : ''],
       ['رقم الهاتف', '<span class="ltr">' + esc([c.phone, c.phone2].filter(Boolean).join(' / ')) + '</span>'], ['المنطقة', esc(c.area)], ['العنوان', esc(c.address)],
       ['الحالة الاجتماعية', esc(c.maritalStatus)], ['عمل الحالة', esc(c.job)], ['هل تعاني من مرض؟', sickText(c) + (c.sick === true && c.illness ? ': ' + esc(c.illness) : '')]]) +
